@@ -18,7 +18,7 @@ flowchart TD
 
 ## Agent coordination
 
-The read-only `orchestrate` tool runs one mission per call. Policy and test agents start alongside the mission work. Each agent has a specific evidence source, a bounded result and a role-specific analysis instruction.
+The read-only `orchestrate` tool runs one mission per call. Policy checks start alongside the mission work. In review mode, the test agent waits for changed paths and ranks local examples by exact path, module name and shared directories. Other missions start test discovery immediately. The server shares a bounded index of tracked file metadata by checkout and commit. Working tree checks always run against live Git state.
 
 ```mermaid
 flowchart TD
@@ -27,13 +27,13 @@ flowchart TD
   Select -->|discover| Scout[Rank issues]
   Scout -->|Leading issue| Overlap[Check related changes]
   Select -->|plan| Triage[Issue triage]
-  Triage --> Overlap
-  Triage --> Notes[Discussion]
+  Select -->|plan| Overlap
+  Select -->|plan| Notes[Discussion]
   Select -->|review| Review[Review patches]
   Review --> Notes
   Review -->|Head SHA| CI[Inspect CI]
   Select -->|prepare| Ready[Branch readiness]
-  Local & Overlap & Notes & CI & Ready --> Reports[Specialist reports]
+  Local & Triage & Overlap & Notes & CI & Ready --> Reports[Specialist reports]
   Reports -->|Optional| Model[Client sampling per role]
   Reports --> Decide[Coordinator]
   Model --> Decide
@@ -42,7 +42,7 @@ flowchart TD
 
 Discovery examines the first 15 matching open issues. Assigned issues and labels indicating duplicates, blocked, claimed, invalid or declined work are excluded. Help requests add four points, regression or priority signals three, beginner labels two and bug labels one. Upvotes add up to three more using the ceiling of log base two of votes plus one. Ties retain provider order. Only the leading issue gets an overlap search. A reference is a lead to investigate.
 
-The review path examines five files and up to five matching runs. It fetches the first ten jobs for the first failed run and checks the returned SHA. Follow the returned handoffs to collect more evidence. Local rules come from the checkout and may differ from a PR's head.
+The review path examines up to five files and 30 matching runs. It fetches the first ten jobs for the first failed or timed-out run and checks the returned SHA. It reports startup failures and required actions separately. Follow the returned handoffs to collect more evidence. Policy excerpts prioritize contributor requirements, including assignment, disclosure and linked issues. Read the full guides before submitting. Local rules come from the checkout and may differ from a PR's head.
 
 With model assistance enabled, each successful specialist requests a separate client sample with its own instructions, a short task summary and up to 7,500 characters of role evidence. Requests include no tools or additional MCP context. The client controls model selection and consent. Refusal or timeout affects the corresponding analysis only.
 

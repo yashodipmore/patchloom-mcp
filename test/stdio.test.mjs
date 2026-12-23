@@ -112,4 +112,27 @@ test("real stdio session discovers checkouts, constrains guide reads and exposes
   assert.equal(result.preview.project, "org/sample");
   assert.equal(result.publishing, "disabled");
   assert.equal(result.confirmationId, undefined);
+
+  // Reuse the same server so these checks exercise a populated tree cache.
+  writeFileSync(join(repo, path), "Updated");
+  assert.equal((await call("local_preflight")).structuredContent.clean, false);
+  assert.equal(
+    (await call("project_guides", { path })).structuredContent.nextOffset,
+    12000,
+  );
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=fixture@example.org",
+    "-c",
+    "commit.gpgSign=false",
+    "commit",
+    "-am",
+    "test: change guide",
+  );
+  const updated = (await call("project_guides", { path })).structuredContent;
+  assert.notEqual(updated.sha, guides.sha);
+  assert.equal(updated.text, "Updated");
+  assert.equal((await call("local_preflight")).structuredContent.clean, true);
 });

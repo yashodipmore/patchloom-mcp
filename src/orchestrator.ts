@@ -92,6 +92,13 @@ export function clientAnalyst(
 }
 
 const page = { page: 1, limit: 5 };
+function ownershipLabel(labels: string[]) {
+  return labels.find((label) =>
+    /(?:^|[:/\s])(?:team[-_ ]assigned|assigned|in[-_ ]progress|claimed|actively working)(?:$|[:/\s])/i.test(
+      label,
+    ),
+  );
+}
 function shortlist(items: Row[]) {
   return items
     .flatMap((issue) => {
@@ -102,10 +109,9 @@ function shortlist(items: Row[]) {
       if (
         !Array.isArray(issue.assigned) ||
         issue.assigned.length ||
+        ownershipLabel(labels) ||
         labels.some((label) =>
-          /\b(?:duplicate|wontfix|won't fix|blocked|invalid|in progress|claimed)\b/.test(
-            label,
-          ),
+          /\b(?:duplicate|wontfix|won't fix|blocked|invalid)\b/.test(label),
         )
       )
         return [];
@@ -153,24 +159,31 @@ function shortlist(items: Row[]) {
     .slice(0, 3);
 }
 
+const pipelinePageSize = 15;
+const runWindow = 2 * pipelinePageSize;
 async function inspectCI(forge: Forge, sha: string) {
-  const runs = await forge.runs(page, sha);
+  // Labelers and other short workflows can finish ahead of the actual build.
+  const runs = await forge.runs({ page: 1, limit: runWindow }, sha);
   const matching = runs.items.filter((run) => run.sha === sha);
   const failed = matching.find((run) =>
-    [
-      "failure",
-      "failed",
-      "timed_out",
-      "action_required",
-      "startup_failure",
-    ].includes(String(run.result)),
+    ["failure", "failed", "timed_out"].includes(String(run.result)),
   );
+  const startup = matching.find((run) => run.result === "startup_failure");
+  const waiting = matching.find((run) => run.result === "action_required");
   const jobs = failed
     ? await forge.jobs(integer(failed.id), { page: 1, limit: 10 })
     : undefined;
   if (jobs && jobs.run.sha !== sha)
     throw new PublicError("Run revision differs from the requested revision.");
-  return { sha, runs: matching, nextPage: runs.nextPage, failedRun: jobs };
+  return {
+    sha,
+    // Present actionable details before the long list in bounded model inputs.
+    failedRun: jobs,
+    startup,
+    waiting,
+    nextPage: runs.nextPage ? runWindow / pipelinePageSize + 1 : null,
+    runs: matching,
+  };
 }
 
 type Report = {
@@ -202,6 +215,9 @@ export async function orchestrate(
   const actions: string[] = [];
   const blockers: string[] = [];
   const handoffs: Handoff[] = [];
+  function testReport(changed: string[] = []) {
+    return run("tests", () => patterns(project, directory, changed));
+  }
   function suggest(tool: string, args: Row) {
     handoffs.push({ tool, arguments: { repo, ...args } });
   }
@@ -228,13 +244,10 @@ export async function orchestrate(
     const result = await run("overlap", () =>
       forge.list("change", page, "#" + number),
     );
-    if (!result) return;
-    if (result.items.length)
-      blockers.push(
-        "Check possible competing work for #" +
-          number +
-          " with the maintainer before implementing.",
-      );
+    if (!result) {
+      suggest("change_search", { search: "#" + number });
+      return;
+    }
     if (result.nextPage || ("incomplete" in result && result.incomplete))
       warnings.push("Only partial related changes were checked.");
     suggest("change_search", {
@@ -242,6 +255,12 @@ export async function orchestrate(
       limit: page.limit,
       page: result.nextPage ?? 1,
     });
+    if (result.items.length)
+      return (
+        "Check possible competing work for #" +
+        number +
+        " with the maintainer before implementing."
+      );
   }
   async function checkDiscussion(kind: "issue" | "change", number: number) {
     const discussion = await run("discussion", () =>
@@ -286,7 +305,8 @@ export async function orchestrate(
           });
           break;
         }
-        await checkOverlap(best.number);
+        const overlap = await checkOverlap(best.number);
+        if (overlap) blockers.push(overlap);
         actions.push(
           "Verify the reproduction and recent discussion for #" +
             best.number +
@@ -296,9 +316,11 @@ export async function orchestrate(
         break;
       }
       case "plan": {
-        const issue = await run("triage", async () =>
-          forge.details("issue", id!),
-        );
+        const [issue, overlap] = await Promise.all([
+          run("triage", () => forge.details("issue", id!)),
+          checkOverlap(id!),
+          checkDiscussion("issue", id!),
+        ]);
         if (!issue) break;
         if (issue.state !== "open" && issue.state !== "opened")
           blockers.push(
@@ -308,7 +330,16 @@ export async function orchestrate(
           blockers.push(
             "Coordinate with the existing assignee before starting.",
           );
-        await Promise.all([checkOverlap(id!), checkDiscussion("issue", id!)]);
+        const ownership = ownershipLabel(
+          z.array(z.string()).parse(issue.labels),
+        );
+        if (ownership)
+          blockers.push(
+            "The issue is labeled " +
+              ownership +
+              ". Confirm ownership with the maintainers before starting.",
+          );
+        if (overlap) blockers.push(overlap);
         actions.push(
           "Reproduce the reported behavior and capture it in a failing test before changing code.",
         );
@@ -316,7 +347,7 @@ export async function orchestrate(
       }
       case "review": {
         const review = await run("reviewer", () => forge.review(id!, page));
-        if (!review || !("sha" in review.change)) break;
+        if (!review || !("sha" in review.change)) return testReport();
         const sha = review.change.sha;
         if (
           review.nextPage ||
@@ -341,27 +372,63 @@ export async function orchestrate(
               page: review.nextPage,
             });
         }
-        const [ci] = await Promise.all([
+        const paths = review.items
+          .map((item) => item.path)
+          .filter((path): path is string => typeof path === "string");
+        const [ci, , tests] = await Promise.all([
           run("ci", () => inspectCI(forge, sha)),
           checkDiscussion("change", id!),
+          testReport(paths),
         ]);
         if (ci && !ci.runs.length)
           warnings.push("No matching CI runs were visible for this SHA.");
         if (ci?.failedRun) {
+          const job = ci.failedRun.items.find(
+            (item) =>
+              !item.allowedFailure &&
+              ["failure", "failed", "timed_out"].includes(String(item.result)),
+          );
+          const step = Array.isArray(job?.failedSteps)
+            ? job.failedSteps.find(
+                (s) => s.result === "failure" || s.result === "timed_out",
+              )
+            : undefined;
+          const detail = job
+            ? " in " + job.name + (step ? " at “" + step.name + "”" : "")
+            : "";
           blockers.push(
             "Inspect failed run " +
               ci.failedRun.run.id +
-              " and reproduce the failing step.",
+              detail +
+              ". Check the job log before diagnosing the cause.",
           );
+          if (!job)
+            warnings.push(
+              "No failing job was identified on the first page. Inspect the run and any remaining jobs.",
+            );
           suggest("pipeline_review", {
             id: ci.failedRun.run.id,
             limit: 10,
             page: ci.failedRun.nextPage ?? 1,
           });
         }
+        if (ci?.startup)
+          blockers.push(
+            "Workflow " +
+              ci.startup.id +
+              " failed to start. Check the workflow configuration and run details.",
+          );
+        if (ci?.waiting)
+          blockers.push(
+            "Run " +
+              ci.waiting.id +
+              " requires action. Check the run for a pending approval or other prerequisite.",
+          );
+        if (ci?.nextPage)
+          warnings.push("More CI runs may exist beyond the first 30.");
         suggest("pipeline_list", {
           sha,
-          limit: page.limit,
+          limit: pipelinePageSize,
           page: ci?.nextPage ?? 1,
         });
         actions.push(
@@ -369,7 +436,7 @@ export async function orchestrate(
             sha +
             " before drafting comments.",
         );
-        break;
+        return tests;
       }
       case "prepare": {
         const state = await run("readiness", () => preflight(project));
@@ -377,6 +444,10 @@ export async function orchestrate(
         if (state.onDefaultBranch || project.branch === "(detached)")
           blockers.push(
             "Switch to a feature branch before preparing the change.",
+          );
+        else if (state.onDefaultBranch === null)
+          blockers.push(
+            "The default branch is unknown because origin/HEAD is missing. Verify the fork’s default branch before preparing a change.",
           );
         if (!state.clean)
           blockers.push(
@@ -391,23 +462,48 @@ export async function orchestrate(
       }
     }
   }
-  const [policy, tests] = await Promise.all([
+  const [policy, localTests, reviewTests] = await Promise.all([
     run("policy", () => contributionRules(project, directory)),
-    run("tests", () => patterns(project, directory)),
+    mission === "review" ? undefined : testReport(),
     investigate(),
   ]);
+  const tests = reviewTests ?? localTests;
   if (policy) {
     if (!policy.sources.length)
       warnings.push(
         "No matching local contribution rules found. Check the upstream project.",
       );
-    for (const source of policy.sources)
+    for (const source of policy.sources) {
       suggest("project_guides", { path: source.path });
+      if (
+        "excerpts" in source &&
+        (mission === "plan" || mission === "discover")
+      ) {
+        const approval = source.excerpts.find((entry) =>
+          /\b(?:ask before you start|comment to ask first|wait for a team member)\b/i.test(
+            entry.text,
+          ),
+        );
+        if (approval)
+          blockers.push(
+            "Check the project’s permission process before starting work (" +
+              source.path +
+              " line " +
+              approval.line +
+              ").",
+          );
+      }
+    }
+    for (const path of policy.agreements) suggest("project_guides", { path });
   }
   if (tests) {
     if (!tests.matchingTests)
       warnings.push(
         "No matching test paths in scope. Check project-specific test conventions.",
+      );
+    else if (!tests.testExamples.length)
+      warnings.push(
+        "No local test examples matched the inspected paths. Check the project's test conventions.",
       );
     if (policy && policy.sha !== tests.sha)
       warnings.push(

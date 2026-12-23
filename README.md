@@ -200,4 +200,6 @@ Use a pushed feature branch for `change_preview`. The target defaults to upstrea
 
 Start with the [contributor guide](CONTRIBUTING.md) and [architecture diagram](ARCHITECTURE.md). The test suite uses temporary Git checkouts, a real MCP stdio client and simulated provider writes. You can run it offline after installing dependencies.
 
+See the [field evaluation](EVALUATION.md) for measured results, known limits and a read-only benchmark you can run against your own forks.
+
 [Report a bug](https://github.com/yashodipmore/patchloom-mcp/issues/new?template=bug.yml) · [Suggest a feature](https://github.com/yashodipmore/patchloom-mcp/issues/new?template=feature.yml) · [Report a security issue privately](SECURITY.md)

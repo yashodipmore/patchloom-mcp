@@ -123,15 +123,35 @@ export async function inventory() {
 
 const guide =
   /^(?:(?:docs\/|\.github\/)?(?:contributing(?:\.[\w-]+)?|code_of_conduct|codeowners|security|governance|contributor_license_agreement|pull_request_template|issue_template|support|owners|agents|readme)(?:\.md|\.rst|\.txt)?|\.github\/(?:issue_template|pull_request_template)\/[\w.-]+\.(?:md|ya?ml)|\.gitlab\/(?:merge_request_templates|issue_templates)\/[\w.-]+\.md|[\w./-]+\/agents\.md)$/i;
-async function guideIndex(repo: Repo) {
-  const sha = await git(repo.name, "rev-parse", "HEAD");
+async function indexTree(repo: Repo, sha: string) {
   const tree = await git(repo.name, "ls-tree", "-rz", "-l", sha);
+  const paths: string[] = [];
   const files = tree.split("\0").flatMap((line) => {
     const match = /^100(?:644|755) blob ([0-9a-f]+)\s+(\d+)\t(.+)$/.exec(line);
-    if (!match || !guide.test(match[3]!)) return [];
+    if (!match) return [];
+    paths.push(match[3]!);
+    if (!guide.test(match[3]!)) return [];
     return [{ path: match[3]!, size: Number(match[2]), oid: match[1]! }];
   });
-  return { sha, files };
+  return { sha, files, paths };
+}
+
+// Share immutable HEAD metadata between agents. Always read working-tree state live.
+const trees = new Map<string, ReturnType<typeof indexTree>>();
+async function guideIndex(repo: Repo) {
+  const sha = await git(repo.name, "rev-parse", "HEAD");
+  const key = repo.name + ":" + sha;
+  const cached = trees.get(key);
+  if (cached) return cached;
+  if (trees.size >= 12) trees.delete(trees.keys().next().value!);
+  const pending = indexTree(repo, sha);
+  trees.set(key, pending);
+  try {
+    return await pending;
+  } catch (error) {
+    if (trees.get(key) === pending) trees.delete(key);
+    throw error;
+  }
 }
 export async function guides(repo: Repo, path?: string, offset = 0) {
   const { sha, files } = await guideIndex(repo);
@@ -150,6 +170,29 @@ export async function guides(repo: Repo, path?: string, offset = 0) {
   };
 }
 
+// Keep actionable requirements visible even when build instructions fill the first pages.
+const ruleTopics = [
+  /\b(?:ask first|ask before|wait for (?:a |the )?(?:team|maintainer|design)|contact .*before starting|prior discussion)\b/i,
+  /\b(?:disclos\w*|disclaimer|ai[- ](?:assisted|agent|generated|assistance))\b/i,
+  /\b(?:must reference|linked issue|issue must|issue.*required|maintainer.accepted|base branches)\b/i,
+  /\b(?:cla|dco|sign.off|contributor license agreement)\b/i,
+  /\b(?:release note|changelog|pull request template|before submitting)\b/i,
+  /\b(?:assign\w*|claim|before|must|require[ds]?|tests?|AI|LLM|agents?|pull request)\b/i,
+];
+function policyExcerpts(lines: string[]) {
+  const groups = ruleTopics.map(() => [] as { line: number; text: string }[]);
+  let matchingLines = 0;
+  for (const [index, line] of lines.entries()) {
+    const topic = ruleTopics.findIndex((pattern) => pattern.test(line));
+    if (topic < 0) continue;
+    groups[topic]!.push({ line: index + 1, text: line.trim().slice(0, 300) });
+    matchingLines++;
+  }
+  const excerpts = groups.flatMap((group) => group.slice(0, 1));
+  const remaining = groups.flatMap((group) => group.slice(1));
+  return { excerpts: [...excerpts, ...remaining].slice(0, 8), matchingLines };
+}
+
 export async function contributionRules(repo: Repo, directory: string) {
   const { sha, files } = await guideIndex(repo);
   const prefix = directory ? directory.replace(/\/$/, "") + "/" : "";
@@ -166,23 +209,15 @@ export async function contributionRules(repo: Repo, directory: string) {
     selected.map(async ({ path, oid, size }) => {
       if (size > 1024 * 1024) return { path, skipped: "Over 1 MiB" };
       const lines = (await git(repo.name, "cat-file", "blob", oid)).split("\n");
-      const matches = lines.flatMap((line, index) =>
-        /\b(?:cla|dco|sign.off|assign\w*|claim|before|must|require[ds]?|test[s]?|AI|LLM|agent[s]?|pull request)\b/i.test(
-          line,
-        )
-          ? [{ line: index + 1, text: line.trim().slice(0, 240) }]
-          : [],
-      );
-      return {
-        path,
-        excerpts: matches.slice(0, 6),
-        matchingLines: matches.length,
-      };
+      return { path, ...policyExcerpts(lines) };
     }),
   );
   return {
     sha,
     sources,
+    agreements: files
+      .filter((file) => /contributor_license_agreement/i.test(file.path))
+      .map((file) => file.path),
     remaining: relevant.slice(selected.length).map((file) => file.path),
     templates: files
       .filter((file) => /template/i.test(file.path))
@@ -217,12 +252,57 @@ export async function preflight(repo: Repo) {
   };
 }
 
-export async function patterns(repo: Repo, directory: string) {
+function moduleName(path: string) {
+  return path
+    .slice(path.lastIndexOf("/") + 1)
+    .replace(/\.[^.]+$/, "")
+    .replace(/^test_/, "")
+    .replace(/^_+/, "")
+    .replace(/(?:\.(?:spec|test)|_test|Test)$/, "");
+}
+
+function closestTests(tests: string[], changed: string[]) {
+  if (!changed.length) return tests.slice(0, 15);
+  const changedNames = new Set(
+    changed
+      .map(moduleName)
+      .filter((name) => name && !["index", "init__", "main"].includes(name)),
+  );
+  const folders = changed.map((file) => file.split("/").slice(0, -1));
+  return tests
+    .map((path) => {
+      const parts = path.split("/");
+      let depth = 0;
+      for (const folder of folders) {
+        let i = 0;
+        while (i < folder.length && folder[i] === parts[i]) i++;
+        depth = Math.max(depth, i);
+      }
+      return {
+        path,
+        depth,
+        exact: changed.includes(path),
+        sameName: changedNames.has(moduleName(path)),
+      };
+    })
+    .filter((match) => match.depth || match.sameName || match.exact)
+    .sort(
+      (a, b) =>
+        Number(b.exact) - Number(a.exact) ||
+        Number(b.sameName) - Number(a.sameName) ||
+        b.depth - a.depth,
+    )
+    .slice(0, 15)
+    .map((match) => match.path);
+}
+
+export async function patterns(
+  repo: Repo,
+  directory: string,
+  changed: string[] = [],
+) {
   const prefix = directory ? directory.replace(/\/$/, "") + "/" : "";
-  const sha = await git(repo.name, "rev-parse", "HEAD");
-  const files = (await git(repo.name, "ls-tree", "-rz", "--name-only", sha))
-    .split("\0")
-    .filter(Boolean);
+  const { sha, paths: files } = await guideIndex(repo);
   const scoped = files.filter((file) => file.startsWith(prefix));
   if (!scoped.length)
     throw new PublicError("No tracked files in that directory at HEAD.");
@@ -252,7 +332,7 @@ export async function patterns(repo: Repo, directory: string) {
     ancestorRules: rules,
     configFiles: configs.slice(0, 40),
     totalConfigs: configs.length,
-    testExamples: tests.slice(0, 15),
+    testExamples: closestTests(tests, changed),
     matchingTests: tests.length,
     workflows: workflows.slice(0, 60),
     totalWorkflows: workflows.length,

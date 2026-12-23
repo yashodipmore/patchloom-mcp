@@ -20,7 +20,18 @@ const git = (...args) => execFileSync("git", args, { cwd });
 git("init", "-b", "main");
 git("remote", "add", "origin", "https://github.com/me/sample.git");
 git("remote", "add", "upstream", "https://github.com/org/sample.git");
-writeFileSync(join(cwd, "CONTRIBUTING.md"), "You must sign off commits.");
+writeFileSync(
+  join(cwd, "CONTRIBUTING.md"),
+  "You must sign off commits.\n" +
+    "Run tests.\n".repeat(16) +
+    "Ask before you start.\nAdd a disclaimer for AI-assisted work.",
+);
+writeFileSync(
+  join(cwd, "CONTRIBUTOR_LICENSE_AGREEMENT"),
+  "Contributor agreement",
+);
+for (let n = 0; n < 20; n++)
+  writeFileSync(join(cwd, "another" + n + ".test.ts"), "");
 writeFileSync(join(cwd, "feature.test.ts"), "");
 git("add", ".");
 git(
@@ -38,6 +49,19 @@ const local = await repository("sample");
 const task = { repo: "sample", directory: "", modelAssistance: false };
 const sha = "c".repeat(40);
 
+test("rate limit responses distinguish retry hints from permission errors", async (t) => {
+  const forge = new Forge({ provider: "gitlab", project: "sample/repo" });
+  const responses = [
+    new Response("private", { status: 403, headers: { "retry-after": "12" } }),
+    new Response("private", { status: 429 }),
+    new Response("private", { status: 403 }),
+  ];
+  t.mock.method(globalThis, "fetch", async () => responses.shift());
+  await assert.rejects(forge.project(), /Rate limit reached.*12 seconds\.$/);
+  await assert.rejects(forge.project(), /Rate limit reached.*later\.$/);
+  await assert.rejects(forge.project(), /Check permissions and rate limits\.$/);
+});
+
 test("scout excludes assigned issues, explains ranking and checks the leading candidate for overlap", async () => {
   const queries = [];
   const forge = new Forge(local.upstream, async (_, path, query) => {
@@ -49,6 +73,11 @@ test("scout excludes assigned issues, explains ranking and checks the leading ca
         { number: 9, labels: ["bug"] },
         { number: 10, labels: ["help wanted"], reactions: { "+1": 8 } },
         { number: 11, labels: ["critical"], assignees: [{ login: "a" }] },
+        {
+          number: 12,
+          labels: ["status:team-assigned", "critical", "help wanted"],
+          reactions: { "+1": 10 },
+        },
       ],
     };
   });
@@ -67,6 +96,82 @@ test("scout excludes assigned issues, explains ranking and checks the leading ca
   assert.match(result.recommendation, /competing/);
   assert.equal(result.handoffs[1].arguments.id, 10);
   assert.equal(result.warnings.length, 0);
+  assert.ok(result.blockers.some((message) => message.includes("line 18")));
+});
+
+test("team-owned issues can have empty assignees and policy can be late in the guide", async () => {
+  const forge = new Forge(local.upstream, async (_, path) => {
+    if (path.endsWith("/issues/5"))
+      return {
+        number: 5,
+        state: "open",
+        assignees: [],
+        labels: [{ name: "status:team-assigned" }],
+      };
+    return path.endsWith("/comments") ? [] : { items: [] };
+  });
+  const result = await orchestrate(
+    { ...task, mission: "plan", id: 5 },
+    undefined,
+    local,
+    forge,
+  );
+  assert.match(result.recommendation, /team-assigned/);
+  const rules = result.reports.find((r) => r.role === "policy").evidence;
+  assert.ok(rules.sources[0].excerpts.some((e) => e.line === 19));
+  assert.deepEqual(rules.agreements, ["CONTRIBUTOR_LICENSE_AGREEMENT"]);
+});
+
+test("review finds a late failing workflow ahead of approval gates and ranks tests by path", async () => {
+  const gates = Array.from({ length: 18 }, (_, i) => ({
+    id: i + 1,
+    head_sha: sha,
+    conclusion: "action_required",
+  }));
+  const runs = [...gates, { id: 19, head_sha: sha, conclusion: "failure" }];
+  const forge = new Forge(local.upstream, async (_, path, query) => {
+    if (path.endsWith("/pulls/7"))
+      return { number: 7, head: { sha }, base: { ref: "main" } };
+    if (path.endsWith("/files"))
+      return [{ filename: "feature.ts", patch: "+test" }];
+    if (path.endsWith("/comments")) return [];
+    if (path.endsWith("/actions/runs"))
+      return { workflow_runs: runs.slice(0, query.per_page) };
+    if (path.endsWith("/19")) return runs.at(-1);
+    if (path.endsWith("/19/jobs"))
+      return {
+        jobs: [
+          {
+            name: "Typecheck",
+            conclusion: "failure",
+            steps: [{ name: "Compile", conclusion: "failure" }],
+          },
+        ],
+      };
+    throw Error("Unexpected lookup");
+  });
+  const run = () =>
+    orchestrate({ ...task, mission: "review", id: 7 }, undefined, local, forge);
+  const result = await run();
+  assert.match(result.recommendation, /19.*Typecheck.*Compile/);
+  assert.equal(
+    result.reports.find((r) => r.role === "tests").evidence.testExamples[0],
+    "feature.test.ts",
+  );
+  runs.pop();
+  const waiting = await run();
+  assert.match(waiting.recommendation, /requires action/);
+  assert.equal(
+    waiting.reports.find((r) => r.role === "ci").evidence.failedRun,
+    undefined,
+  );
+  runs.push({ id: 20, head_sha: sha, conclusion: "startup_failure" });
+  assert.match((await run()).recommendation, /failed to start/);
+  runs.push(...gates);
+  const next = (await run()).handoffs.find(
+    (entry) => entry.tool === "pipeline_list",
+  );
+  assert.deepEqual(next.arguments, { repo: "sample", sha, page: 3, limit: 15 });
 });
 
 test("review delegates only matching CI runs and retains evidence when discussions fail", async () => {
@@ -105,6 +210,7 @@ test("review delegates only matching CI runs and retains evidence when discussio
   assert.match(result.recommendation, /failed run 31/);
   assert.match(result.warnings.join(" "), /partial/);
   assert.match(result.warnings.join(" "), /discussion unavailable/);
+  assert.match(result.warnings.join(" "), /No local test examples/);
   assert.doesNotMatch(JSON.stringify(result), /sensitive/);
 });
 
@@ -158,6 +264,7 @@ test("stdio specialists request separate samples only on opt-in and tolerate a d
       arguments: { repo: "sample", mission: "prepare", modelAssistance },
     });
   const plain = await call(false);
+  assert.match(plain.structuredContent.recommendation, /origin\/HEAD/);
   assert.equal(requests.length, 0);
   assert.equal(plain.structuredContent.reports.length, 3);
   const response = await call(true);
@@ -167,9 +274,9 @@ test("stdio specialists request separate samples only on opt-in and tolerate a d
   const { reports } = response.structuredContent;
   assert.equal(reports.filter((r) => r.analysis).length, 2);
   assert.ok(reports.find((r) => r.role === "readiness").analysisError);
-  assert.equal(
-    reports.find((r) => r.role === "policy").evidence.sources[0].excerpts[0]
-      .line,
-    1,
+  assert.ok(
+    reports
+      .find((r) => r.role === "policy")
+      .evidence.sources[0].excerpts.some((e) => e.line === 1),
   );
 });

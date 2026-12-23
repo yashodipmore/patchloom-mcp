@@ -52,12 +52,32 @@ export const request: RequestFn = async (remote, path, query = {}, body) => {
     });
     if (!response.ok) {
       await response.body?.cancel();
+      const retryAfter = response.headers.get("retry-after");
+      const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+      if (
+        response.status === 429 ||
+        (response.status === 403 && (exhausted || retryAfter))
+      ) {
+        const reset = Number(response.headers.get("x-ratelimit-reset"));
+        const seconds =
+          Number(retryAfter) || Math.ceil(reset - Date.now() / 1000);
+        const hint =
+          Number.isFinite(seconds) && seconds > 0
+            ? "Retry in " + seconds + " seconds."
+            : "Try again later.";
+        throw new PublicError(
+          remote.provider +
+            " HTTP " +
+            response.status +
+            ". Rate limit reached. " +
+            hint,
+        );
+      }
       const hints: Record<number, string> = {
         401: "Check credentials.",
         403: "Check permissions and rate limits.",
         404: "Check project, branch, number and access.",
         422: "Check fields, existing requests and branch differences.",
-        429: "Rate limit reached. Try later.",
       };
       throw new PublicError(
         remote.provider +
