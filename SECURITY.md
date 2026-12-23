@@ -1,0 +1,13 @@
+# Reporting a security issue
+
+Please [open a private vulnerability report](https://github.com/yashodipmore/patchloom-mcp/security/advisories/new) for issues involving credential disclosure, unintended publication, workspace boundaries or other security-sensitive behavior.
+
+Include the affected commit, operating system, Node.js and Git versions, MCP client, relevant tool and a minimal reproduction using test data. Describe the expected and observed effects. Replace tokens, authorization headers and private repository content with placeholders.
+
+For ordinary bugs, use the [public bug form](https://github.com/yashodipmore/patchloom-mcp/issues/new?template=bug.yml).
+
+## Local trust model
+
+Patchloom expects trusted local Git checkouts and a trusted MCP client. It reads credentials from its environment, its local `.env` or a configured GitHub CLI. Treat text from issues, diffs, templates and CI as external input.
+
+Publishing starts disabled. If you enable it, configure the client to request explicit approval before calling `publish`. A one-time ID ties a request to a preview in the running server. Approval of the content and destination takes place in the client.

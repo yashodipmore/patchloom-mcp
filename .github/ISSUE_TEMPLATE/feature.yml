@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an improvement to a contribution workflow.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe your current workflow and where you get stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Give an example prompt or tool call and the result you would expect.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Provider or permission considerations
+      description: Mention any GitHub or GitLab differences or publishing permissions involved.

@@ -1,0 +1,28 @@
+name: Bug report
+description: Share a reproducible problem with a Patchloom tool or workflow.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove credentials and private data. Use [private reporting](https://github.com/yashodipmore/patchloom-mcp/security/advisories/new) for security issues.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include Patchloom version or commit, OS, Node.js, Git and MCP client.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the provider, tool name, sanitized input and any relevant remote setup.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: Include the exact error message if available.
+    validations:
+      required: true

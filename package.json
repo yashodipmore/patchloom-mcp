@@ -1,0 +1,51 @@
+{
+  "name": "patchloom-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local MCP contribution tools for GitHub and GitLab forks",
+  "type": "module",
+  "bin": {
+    "patchloom-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "scripts/codex.mjs",
+    "README.md",
+    "ARCHITECTURE.md",
+    ".env.example"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc",
+    "codex": "node scripts/codex.mjs",
+    "start": "node dist/index.js",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "check": "tsc --noEmit",
+    "format:check": "prettier --check src test scripts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.3",
+    "prettier": "^3.5.0"
+  },
+  "author": "Yashodip More",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yashodipmore/patchloom-mcp.git"
+  },
+  "homepage": "https://github.com/yashodipmore/patchloom-mcp#readme",
+  "bugs": "https://github.com/yashodipmore/patchloom-mcp/issues",
+  "keywords": [
+    "mcp",
+    "github",
+    "gitlab",
+    "code-review",
+    "open-source"
+  ]
+}
