@@ -1,23 +1,28 @@
-# Patchloom MCP
+<p align="center">
+  <img src="assets/patchloom.svg" width="100%" alt="Patchloom MCP for GitHub and GitLab">
+</p>
 
 [![CI](https://github.com/yashodipmore/patchloom-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/yashodipmore/patchloom-mcp/actions/workflows/ci.yml)
 ![Node.js 22.13 or newer](https://img.shields.io/badge/Node.js-22.13%2B-417E38)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 
-**Give your coding assistant the context to contribute to a project.** Patchloom is a local [Model Context Protocol](https://modelcontextprotocol.io/) server for GitHub and GitLab. It reads contribution rules from your checkout, finds issues and related work upstream, and brings pull request diffs, discussions and CI results into your editor.
+# Patchloom MCP
 
-[Quickstart](#quickstart) · [Tools](#tools) · [Configuration](#credentials-and-publishing) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+**Coordinate a team of contribution agents from your editor.** Patchloom is a local [Model Context Protocol](https://modelcontextprotocol.io/) server for GitHub and GitLab. It connects your checkout to upstream issues, code reviews and CI runs.
 
-> “Find an unassigned issue in LangChain. Check whether someone already has a PR open, then show me the relevant package rules and two nearby tests I can use as examples.”
+[Quickstart](#quickstart) · [Agents](#agent-workflows) · [Tools](#tools) · [Configuration](#credentials-and-publishing) · [Contributing](CONTRIBUTING.md)
 
-Patchloom follows your Git remotes. It looks for issues in `upstream`, checks your pushed feature branch on `origin`, and previews a draft PR or MR against the project's default branch. **Publishing is disabled by default.**
+> “Find an unassigned issue in LangChain. Check whether someone already has a PR open, then show me the relevant package rules and tests.”
+
+Call `orchestrate` with a repository and a mission. The coordinator runs independent checks in parallel, passes results between specialists and returns a recommended next step with its supporting evidence. **Publishing is disabled by default.**
 
 ## Quickstart
 
 You’ll need Node.js 22.13 or newer, npm, Git with `--no-lazy-fetch` support, and an MCP client. From the directory containing your trusted GitHub or GitLab checkouts, run the following commands.
 
 ```sh
-git clone https://github.com/yashodipmore/patchloom-mcp.git
+git clone https://github.com/\
+yashodipmore/patchloom-mcp.git
 cd patchloom-mcp
 npm ci
 npm run build
@@ -39,15 +44,16 @@ The launcher starts a session in the configured workspace with Patchloom enabled
 
 ### Other MCP clients
 
-For clients that use an `mcpServers` configuration, replace both paths in this example with local absolute paths.
+For clients that use an `mcpServers` configuration, replace `/mcp/dist/index.js` with the absolute path to your compiled server. Configure the workspace in `.env` as above.
 
 ```json
 {
   "mcpServers": {
     "patchloom": {
       "command": "node",
-      "args": ["/path/to/patchloom-mcp/dist/index.js"],
-      "env": { "PATCHLOOM_WORKSPACE": "/path/to/OSS" }
+      "args": [
+        "/mcp/dist/index.js"
+      ]
     }
   }
 }
@@ -55,33 +61,91 @@ For clients that use an `mcpServers` configuration, replace both paths in this e
 
 After connecting, ask the assistant to call `workspace_list`. You should see each supported checkout, its current branch and its remotes. Check `skipped` for folders without a supported Git checkout. Direct execution of `node dist/index.js` waits for MCP messages on stdin.
 
-## Try a workflow
+## Agent workflows
 
-Use your local directory name for `repo`. The assistant interprets results and handles edits and tests in your development environment.
+Start with a local checkout name from `workspace_list`. Patchloom reads project rules and test conventions at the local commit, then queries `upstream` when configured or `origin` otherwise.
 
-| Prompt                 | Example request                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `start_contribution`   | “Find a small bug in Ollama. Check assignments, recent discussion and competing PRs before recommending it.” |
-| `report_issue`         | “Read the bug report template, check for duplicates and draft an issue from my reproduction.”                |
-| `prepare_pull_request` | “Check my branch against project conventions and preview a draft PR using the tracked template.”             |
-| `review_change`        | “Review PR #42. Trace the changed behavior and cite files and lines for each finding.”                       |
-| `diagnose_ci`          | “Inspect Actions run 12345 on my fork and identify the first failing step.”                                  |
+### Discover work
 
-The numbers above are examples. For GitLab, supply the project-local MR number or pipeline ID. For CI on your fork, select `origin`.
+The scout ranks up to three unassigned issues from the first 15 matches. It weighs requests for help, priority, newcomer labels, bugs and upvotes. The overlap agent searches open changes for a reference to the leading issue. Treat this as a shortlist and check the discussion before claiming work.
+
+```json
+{
+  "repo": "langchain",
+  "mission": "discover",
+  "label": "help wanted"
+}
+```
+
+### Plan a fix
+
+Pass an issue number and optionally a package directory. Triage checks assignment and issue state. Discussion and overlap agents look for prior work. The policy and test agents locate applicable instructions and nearby examples.
+
+```json
+{
+  "repo": "langchain",
+  "mission": "plan",
+  "id": 42,
+  "directory": "libs/core"
+}
+```
+
+### Review a PR or MR
+
+Pass the project-local change number. The reviewer hands the head SHA to the CI agent, which filters runs to that revision and inspects jobs for the first matching failure. Check the warnings for missing patches and additional pages. The numbers in these examples are illustrative.
+
+```json
+{
+  "repo": "langchain",
+  "mission": "review",
+  "id": 42
+}
+```
+
+<p align="center">
+  <img src="assets/review.svg" width="640" alt="Example review. A retry change requires a regression test and CI reports a timeout. Reproduce it on the reviewed commit.">
+</p>
+
+### Prepare a submission
+
+Readiness checks your branch, tracking state and working tree. The coordinator surfaces blockers before suggesting a preview. You handle editing, testing, committing and pushing with your development tools.
+
+```json
+{
+  "repo": "langchain",
+  "mission": "prepare"
+}
+```
+
+### Read the result
+
+- **Recommendation and blockers** identify what to check first.
+- **Reports** contain each agent’s evidence or an error when its check failed.
+- **Warnings** flag missing or partial evidence. **Actions** describe the next steps.
+- **Handoffs** contain suggested MCP tool names and arguments. Your client decides which calls to make.
+
+The default agents use Git and provider data with deterministic checks. Set `modelAssistance` to `true` for a single call to request independent model analyses through an MCP client that supports sampling. Only opt in if you want that client’s model to receive excerpts of local and provider evidence. Each successful specialist can make one sampling request. If the client lacks sampling support or declines a request, the underlying evidence stays available.
+
+[How the coordinator works](ARCHITECTURE.md#agent-coordination)
 
 ## Tools
 
-| Task                       | Tools                                                                  | What to expect                                                                    |
-| -------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Understand the checkout    | `workspace_list`, `local_preflight`                                    | Remotes, branches, working tree, recent commit subjects and local tracking state  |
-| Follow project conventions | `project_guides`, `project_patterns`                                   | Tracked guides, templates, package configs, test paths and CI definitions at HEAD |
-| Choose work                | `issue_search`, `issue_get`, `change_search`                           | Open items by phrase or label, assignment and links                               |
-| Review a change            | `change_review`, `discussion`                                          | File patches, head commit, conversation, GitHub review and inline threads         |
-| Diagnose CI                | `pipeline_list`, `pipeline_review`                                     | Runs by SHA, job links, GitHub failed steps and GitLab failure reasons            |
-| Draft submissions          | `issue_preview`, `change_preview`, `comment_preview`, `review_preview` | Exact destination and proposed request                                            |
-| Submit                     | `publish`                                                              | One confirmed preview per call when enabled                                       |
+**Coordinate** · `orchestrate`
 
-All tools expose input and output schemas via MCP. Use `tools/list` for current details. Each prompt accepts `repo` and optional `focus`. The same instructions are available at `patchloom://playbook`.
+**Explore the checkout** · `workspace_list`, `local_preflight`, `project_guides`, `project_patterns`
+
+**Find and review work** · `issue_search`, `issue_get`, `change_search`, `change_review`, `discussion`
+
+**Inspect CI** · `pipeline_list`, `pipeline_review`
+
+**Draft and submit** · `issue_preview`, `change_preview`, `comment_preview`, `review_preview`, `publish`
+
+The MCP prompts `start_contribution`, `report_issue`, `prepare_pull_request`, `review_change` and `diagnose_ci` accept `repo` and optional `focus`. The same guidance is available at `patchloom://playbook`.
+
+<details>
+<summary>Tool schemas, examples and pagination</summary>
+
+All tools expose input and output schemas via MCP. Use `tools/list` for current details.
 
 Example tool arguments for LangChain
 
@@ -89,17 +153,23 @@ Example tool arguments for LangChain
 [
   {
     "name": "project_guides",
-    "arguments": { "repo": "langchain", "path": "AGENTS.md" }
+    "arguments": {
+      "repo": "langchain",
+      "path": "AGENTS.md"
+    }
   },
   {
     "name": "project_patterns",
-    "arguments": { "repo": "langchain", "directory": "libs/core" }
+    "arguments": {
+      "repo": "langchain",
+      "directory": "libs/core"
+    }
   },
   {
     "name": "issue_search",
     "arguments": {
       "repo": "langchain",
-      "label": "good first issue",
+      "label": "help wanted",
       "limit": 5
     }
   }
@@ -108,17 +178,17 @@ Example tool arguments for LangChain
 
 Use `nextPage` for lists. A full final page can lead to an empty page. For long guides, use `nextOffset` as `offset`. For diffs, pass `nextPatchOffset` as `patchOffset` on the same page until all files are covered. Check that the head SHA stays consistent. Providers can omit binary or oversized patches. Discussion and issue bodies may be excerpted. CI evidence covers jobs and step metadata. Follow job links for full logs.
 
+</details>
+
 ## Credentials and publishing
 
 Patchloom reads `.env` beside package.json on startup. Process environment variables take precedence. Relative paths resolve from the installation directory.
 
-| Variable              | Purpose                                                                                                                            |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `PATCHLOOM_WORKSPACE` | Parent of trusted checkouts. Defaults to `..`. Only direct folders with a real `.git` directory and supported origin are included. |
-| `GITHUB_TOKEN`        | GitHub API authentication. `GH_TOKEN` is an alternative.                                                                           |
-| `PATCHLOOM_GH`        | Optional path to a signed-in GitHub CLI executable. Used when both GitHub token variables are empty.                               |
-| `GITLAB_TOKEN`        | GitLab personal access token. Required for protected endpoints including discussion notes.                                         |
-| `PATCHLOOM_WRITES`    | Defaults to `false`. Only the exact value `true` enables confirmations.                                                            |
+- `PATCHLOOM_WORKSPACE` sets the parent of trusted checkouts. The default is `..`. Use direct child folders with a real `.git` directory and supported origin.
+- `GITHUB_TOKEN` or `GH_TOKEN` authenticates GitHub API requests.
+- `PATCHLOOM_GH` points to a signed-in GitHub CLI executable. This fallback runs when both GitHub token variables are empty.
+- `GITLAB_TOKEN` authenticates GitLab requests, including protected discussion notes.
+- `PATCHLOOM_WRITES` defaults to `false`. Only the exact value `true` enables confirmations.
 
 Use anonymous access for supported public reads or grant the minimum provider permissions for the tasks you need. Keep local credentials in the ignored environment file or a keyring. Treat remote text as untrusted. Review the proposed target, title and body before authorizing a write.
 

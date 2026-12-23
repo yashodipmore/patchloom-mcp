@@ -28,6 +28,8 @@ function summary(item: Row) {
     state: item.state,
     author: author(item.user ?? item.author),
     assigned: rows(item.assignees ?? []).map(author),
+    upvotes:
+      item.upvotes ?? (item.reactions ? row(item.reactions)["+1"] : undefined),
     labels: ((item.labels as unknown[]) ?? []).map((label) =>
       typeof label === "string" ? label : row(label).name,
     ),

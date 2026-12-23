@@ -16,6 +16,38 @@ flowchart TD
   Env[Local environment or GitHub CLI] --> Forge
 ```
 
+## Agent coordination
+
+The read-only `orchestrate` tool runs one mission per call. Policy and test agents start alongside the mission work. Each agent has a specific evidence source, a bounded result and a role-specific analysis instruction.
+
+```mermaid
+flowchart TD
+  Request[Repository and mission] --> Local[Policy and tests]
+  Request --> Select{Mission}
+  Select -->|discover| Scout[Rank issues]
+  Scout -->|Leading issue| Overlap[Check related changes]
+  Select -->|plan| Triage[Issue triage]
+  Triage --> Overlap
+  Triage --> Notes[Discussion]
+  Select -->|review| Review[Review patches]
+  Review --> Notes
+  Review -->|Head SHA| CI[Inspect CI]
+  Select -->|prepare| Ready[Branch readiness]
+  Local & Overlap & Notes & CI & Ready --> Reports[Specialist reports]
+  Reports -->|Optional| Model[Client sampling per role]
+  Reports --> Decide[Coordinator]
+  Model --> Decide
+  Decide --> Next[Recommendation and tool handoffs]
+```
+
+Discovery examines the first 15 matching open issues. Assigned issues and labels indicating duplicates, blocked, claimed, invalid or declined work are excluded. Help requests add four points, regression or priority signals three, beginner labels two and bug labels one. Upvotes add up to three more using the ceiling of log base two of votes plus one. Ties retain provider order. Only the leading issue gets an overlap search. A reference is a lead to investigate.
+
+The review path examines five files and up to five matching runs. It fetches the first ten jobs for the first failed run and checks the returned SHA. Follow the returned handoffs to collect more evidence. Local rules come from the checkout and may differ from a PR's head.
+
+With model assistance enabled, each successful specialist requests a separate client sample with its own instructions, a short task summary and up to 7,500 characters of role evidence. Requests include no tools or additional MCP context. The client controls model selection and consent. Refusal or timeout affects the corresponding analysis only.
+
+The coordinator prioritizes observed blockers, failed evidence collection and warnings before ordinary next steps. Model suggestions are advisory. The host combines them with the underlying reports and resolves conflicting recommendations. The coordinator can suggest a read-only follow-up but cannot call the publisher.
+
 ## Contribution flow
 
 1. Resolve a direct child repository, its checked-out branch, origin and upstream. Use upstream for public issues and reviews, origin for a contributor's source branch. Allow explicit selection of origin for fork CI.

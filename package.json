@@ -9,6 +9,7 @@
   },
   "files": [
     "dist",
+    "assets",
     "scripts/codex.mjs",
     "README.md",
     "ARCHITECTURE.md",

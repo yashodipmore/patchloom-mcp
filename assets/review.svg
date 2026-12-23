@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="348" viewBox="0 0 640 348" role="img" aria-labelledby="title desc">
+  <title id="title">Example review of pull request 42</title>
+  <desc id="desc">Policy checks the rules, Review reads the patch and CI finds a failing test. The coordinator recommends reproducing it.</desc>
+  <style>
+    text {font:22px Arial,Helvetica,sans-serif;fill:#eaf2ff}
+    .label {font:bold 21px monospace;fill:#68ead8}
+    .track {stroke:#394760;stroke-width:2;fill:none}
+    .row {animation:read 8s ease-in-out infinite}
+    .result {animation:result 8s ease-in-out infinite}
+    @keyframes read {0%,100%{opacity:.68} 9%,78%{opacity:1}}
+    @keyframes result {0%,34%,100%{opacity:.6} 46%,92%{opacity:1}}
+    .pulse {stroke-dasharray:24 360;stroke-dashoffset:25;animation:flow 8s ease-in-out infinite}
+    @keyframes flow {0%{stroke-dashoffset:25} 40%,100%{stroke-dashoffset:-360}}
+    @media (prefers-reduced-motion:reduce){.pulse,.row,.result{animation:none}}
+  </style>
+  <rect width="640" height="348" fill="#0e1629" rx="20"/>
+  <text x="26" y="43" class="label">review</text>
+  <text x="133" y="43">PR #42</text>
+  <text x="612" y="43" text-anchor="end" style="font:18px monospace;fill:#aec1dd">EXAMPLE</text>
+  <path d="M0 65H640" stroke="#35415c"/>
+  <g class="track">
+    <path d="M39 106V226Q39 250 63 250H309Q320 250 320 261V274"/>
+    <path class="pulse" stroke="#62ebd7" stroke-width="4" d="M39 106V226Q39 250 63 250H309Q320 250 320 261V274"/>
+  </g>
+  <g class="row">
+    <circle cx="39" cy="106" r="8" fill="#62ebd7"/>
+    <text x="66" y="114" class="label">Policy</text>
+    <text x="210" y="114">Regression test required</text>
+  </g>
+  <g class="row" style="animation-delay:.8s">
+    <circle cx="39" cy="160" r="8" fill="#bb9aff"/>
+    <text x="66" y="168" class="label" style="fill:#bb9aff">Review</text>
+    <text x="210" y="168">Retry logic changed</text>
+  </g>
+  <g class="row" style="animation-delay:1.6s">
+    <circle cx="39" cy="214" r="8" fill="#ffb27e"/>
+    <text x="66" y="222" class="label" style="fill:#ffb27e">CI</text>
+    <text x="210" y="222">Timeout test failed</text>
+  </g>
+  <g class="result">
+    <rect x="20" y="269" width="600" height="59" rx="12" fill="#163639" stroke="#43b5a7"/>
+    <text x="43" y="306" class="label">Next</text>
+    <text x="130" y="306">Reproduce the timeout on this commit.</text>
+  </g>
+</svg>

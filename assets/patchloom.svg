@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 314" width="1040" height="314" role="img" aria-labelledby="title desc">
+  <title id="title">Patchloom MCP</title>
+  <desc id="desc">Three colored threads pass through an interlocking weave.</desc>
+  <defs>
+    <radialGradient id="bg" cx=".77" cy=".52" r=".78">
+      <stop stop-color="#203554"/><stop offset=".57" stop-color="#111931"/><stop offset="1" stop-color="#0c1020"/>
+    </radialGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle r="1" cx="12" cy="12" fill="#bfd2fd" opacity=".24"/>
+    </pattern>
+    <linearGradient id="fade"><stop stop-color="#0c1020"/><stop offset=".7" stop-color="#0c1020" stop-opacity="0"/></linearGradient>
+    <clipPath id="frame"><rect width="1040" height="314" rx="24"/></clipPath>
+    <path id="a" d="M515 340 C675 340 600 74 751 74 S900 320 1088 230"/>
+    <path id="b" d="M564 -20 C676 -20 647 229 784 229 S914 8 1080 76"/>
+    <path id="c" d="M438 365 C600 330 670 157 805 157 S997 216 1094 133"/>
+    <g id="weft" fill="none">
+      <use href="#a" stroke="#b399ff"/><use href="#b" stroke="#53f0d5"/><use href="#c" stroke="#ffad78"/>
+    </g>
+    <style>
+      .signal {stroke-dasharray:22 848; animation:weave 5s linear infinite}
+      .halo {transform-origin:798px 157px;animation:turn 36s linear infinite}
+      @keyframes weave {to {stroke-dashoffset:-870}}
+      @keyframes turn {to {transform:rotate(360deg)}}
+      @media (prefers-reduced-motion:reduce){.signal,.halo{animation:none}}
+    </style>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1040" height="314" fill="url(#bg)"/>
+    <rect width="1040" height="314" fill="url(#grid)"/>
+    <rect width="1040" height="314" fill="url(#fade)"/>
+    <g stroke-width="1.7">
+      <use href="#weft" y="-24" opacity=".18"/><use href="#weft" y="-16" opacity=".33"/>
+      <use href="#weft" y="-8" opacity=".6"/><use href="#weft"/>
+      <use href="#weft" y="8" opacity=".6"/><use href="#weft" y="16" opacity=".33"/><use href="#weft" y="24" opacity=".18"/>
+    </g>
+    <g fill="none" stroke-linecap="round" stroke="#fff" stroke-width="4">
+      <use href="#a" class="signal"/><use href="#b" class="signal" style="animation-delay:-2s"/><use href="#c" class="signal" style="animation-delay:-3.6s"/>
+    </g>
+    <circle class="halo" cx="798" cy="157" r="110" fill="none" stroke="#c3dbff" opacity=".5" stroke-width="4" stroke-dasharray="1 11"/>
+    <circle cx="798" cy="157" r="90" fill="#0c152a" stroke="#637899" stroke-width="2"/>
+    <g transform="translate(798 157) rotate(-38)" fill="none" stroke-width="15" stroke-linecap="round">
+      <path d="M-49 -24 H21 A24 24 0 0 1 21 24 H-49" stroke="#51ebd2"/>
+      <path d="M-24 49 V-21 A24 24 0 0 1 24 -21 V49" stroke="#b89aff"/>
+      <path d="M-47 -24 H-4 M4 24 H21" stroke="#51ebd2"/>
+      <path d="M-24 4 V42" stroke="#ffad78"/>
+    </g>
+    <g font-family="Arial, Helvetica, sans-serif" font-weight="700">
+      <text x="51" y="178" font-size="96" letter-spacing="-5" fill="#f6f8ff">Patchloom</text>
+      <text x="57" y="230" fill="#62ebd7" font-family="monospace" font-size="29" letter-spacing="4">MCP</text>
+      <path d="M152 220 H180" stroke="#66799b" stroke-width="2"/>
+      <text x="196" y="230" font-size="27" fill="#dae3fb" font-weight="400">GitHub + GitLab</text>
+    </g>
+  </g>
+</svg>

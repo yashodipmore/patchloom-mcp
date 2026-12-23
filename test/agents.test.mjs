@@ -1,0 +1,175 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { CreateMessageRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+
+const root = mkdtempSync(join(tmpdir(), "patchloom-team-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+process.env.PATCHLOOM_WORKSPACE = root;
+const { orchestrate } = await import("../dist/orchestrator.js");
+const { Forge } = await import("../dist/forge.js");
+const { repository } = await import("../dist/workspace.js");
+const cwd = join(root, "sample");
+mkdirSync(cwd);
+const git = (...args) => execFileSync("git", args, { cwd });
+git("init", "-b", "main");
+git("remote", "add", "origin", "https://github.com/me/sample.git");
+git("remote", "add", "upstream", "https://github.com/org/sample.git");
+writeFileSync(join(cwd, "CONTRIBUTING.md"), "You must sign off commits.");
+writeFileSync(join(cwd, "feature.test.ts"), "");
+git("add", ".");
+git(
+  "-c",
+  "user.name=Test",
+  "-c",
+  "user.email=test@example.org",
+  "-c",
+  "commit.gpgSign=false",
+  "commit",
+  "-m",
+  "fixture",
+);
+const local = await repository("sample");
+const task = { repo: "sample", directory: "", modelAssistance: false };
+const sha = "c".repeat(40);
+
+test("scout excludes assigned issues, explains ranking and checks the leading candidate for overlap", async () => {
+  const queries = [];
+  const forge = new Forge(local.upstream, async (_, path, query) => {
+    queries.push(query.q);
+    if (query.q.includes("is:pr"))
+      return { items: [{ number: 15, title: "Fix #10" }] };
+    return {
+      items: [
+        { number: 9, labels: ["bug"] },
+        { number: 10, labels: ["help wanted"], reactions: { "+1": 8 } },
+        { number: 11, labels: ["critical"], assignees: [{ login: "a" }] },
+      ],
+    };
+  });
+  const result = await orchestrate(
+    { ...task, mission: "discover" },
+    undefined,
+    local,
+    forge,
+  );
+  const scout = result.reports.find((r) => r.role === "scout");
+  assert.deepEqual(
+    scout.evidence.candidates.map((i) => i.number),
+    [10, 9],
+  );
+  assert.match(queries[1], /#10/);
+  assert.match(result.recommendation, /competing/);
+  assert.equal(result.handoffs[1].arguments.id, 10);
+  assert.equal(result.warnings.length, 0);
+});
+
+test("review delegates only matching CI runs and retains evidence when discussions fail", async () => {
+  const requests = [];
+  const forge = new Forge(local.upstream, async (_, path, query, body) => {
+    assert.equal(body, undefined);
+    requests.push(path);
+    if (path.endsWith("/pulls/4"))
+      return { number: 4, head: { sha }, base: { ref: "main" } };
+    if (path.endsWith("/files")) return [{ filename: "binary" }];
+    if (path.endsWith("/comments")) throw Error("sensitive");
+    if (path.endsWith("/actions/runs")) {
+      assert.equal(query.head_sha, sha);
+      return {
+        workflow_runs: [
+          { head_sha: "old", id: 30, conclusion: "failure" },
+          { head_sha: sha, id: 31, conclusion: "failure" },
+        ],
+      };
+    }
+    if (path.endsWith("/31")) return { id: 31, head_sha: sha };
+    if (path.endsWith("/31/jobs"))
+      return { jobs: [{ name: "tests", conclusion: "failure" }] };
+    throw Error("unexpected");
+  });
+  const result = await orchestrate(
+    { ...task, mission: "review", id: 4 },
+    undefined,
+    local,
+    forge,
+  );
+  assert.equal(
+    requests.some((path) => path.includes("/30")),
+    false,
+  );
+  assert.match(result.recommendation, /failed run 31/);
+  assert.match(result.warnings.join(" "), /partial/);
+  assert.match(result.warnings.join(" "), /discussion unavailable/);
+  assert.doesNotMatch(JSON.stringify(result), /sensitive/);
+});
+
+test("plan flags assignment and handles a missing sampling client", async () => {
+  const forge = new Forge(local.upstream, async (_, path) => {
+    if (path.endsWith("/issues/4"))
+      return { number: 4, state: "open", assignees: [{ login: "other" }] };
+    return path.endsWith("/comments") ? [] : { items: [] };
+  });
+  const result = await orchestrate(
+    { ...task, mission: "plan", id: 4, modelAssistance: true },
+    undefined,
+    local,
+    forge,
+  );
+  assert.match(result.recommendation, /assignee/);
+  assert.match(result.warnings.join(" "), /sampling unavailable/);
+  await assert.rejects(orchestrate({ ...task, mission: "plan" }), /id/);
+  await assert.rejects(
+    orchestrate({ ...task, mission: "discover", id: 4 }),
+    /id/,
+  );
+});
+
+test("stdio specialists request separate samples only on opt-in and tolerate a declined request", async (t) => {
+  const client = new Client(
+    { name: "sampling-test", version: "1" },
+    { capabilities: { sampling: {} } },
+  );
+  const requests = [];
+  client.setRequestHandler(CreateMessageRequestSchema, async ({ params }) => {
+    requests.push(params);
+    if (params.systemPrompt.includes("readiness")) throw Error("declined");
+    return {
+      role: "assistant",
+      content: { type: "text", text: "See CONTRIBUTING.md" },
+      model: "fixture",
+    };
+  });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [resolve("dist/index.js")],
+      env: { PATCHLOOM_WORKSPACE: root, PATCHLOOM_WRITES: "false" },
+    }),
+  );
+  t.after(() => client.close());
+  const call = async (modelAssistance) =>
+    client.callTool({
+      name: "orchestrate",
+      arguments: { repo: "sample", mission: "prepare", modelAssistance },
+    });
+  const plain = await call(false);
+  assert.equal(requests.length, 0);
+  assert.equal(plain.structuredContent.reports.length, 3);
+  const response = await call(true);
+  assert.equal(requests.length, 3);
+  assert.equal(new Set(requests.map((r) => r.systemPrompt)).size, 3);
+  assert.ok(requests.every((r) => r.includeContext === "none" && !r.tools));
+  const { reports } = response.structuredContent;
+  assert.equal(reports.filter((r) => r.analysis).length, 2);
+  assert.ok(reports.find((r) => r.role === "readiness").analysisError);
+  assert.equal(
+    reports.find((r) => r.role === "policy").evidence.sources[0].excerpts[0]
+      .line,
+    1,
+  );
+});

@@ -123,7 +123,7 @@ export async function inventory() {
 
 const guide =
   /^(?:(?:docs\/|\.github\/)?(?:contributing(?:\.[\w-]+)?|code_of_conduct|codeowners|security|governance|contributor_license_agreement|pull_request_template|issue_template|support|owners|agents|readme)(?:\.md|\.rst|\.txt)?|\.github\/(?:issue_template|pull_request_template)\/[\w.-]+\.(?:md|ya?ml)|\.gitlab\/(?:merge_request_templates|issue_templates)\/[\w.-]+\.md|[\w./-]+\/agents\.md)$/i;
-export async function guides(repo: Repo, path?: string, offset = 0) {
+async function guideIndex(repo: Repo) {
   const sha = await git(repo.name, "rev-parse", "HEAD");
   const tree = await git(repo.name, "ls-tree", "-rz", "-l", sha);
   const files = tree.split("\0").flatMap((line) => {
@@ -131,6 +131,10 @@ export async function guides(repo: Repo, path?: string, offset = 0) {
     if (!match || !guide.test(match[3]!)) return [];
     return [{ path: match[3]!, size: Number(match[2]), oid: match[1]! }];
   });
+  return { sha, files };
+}
+export async function guides(repo: Repo, path?: string, offset = 0) {
+  const { sha, files } = await guideIndex(repo);
   if (!path)
     return { sha, files: files.map(({ path, size }) => ({ path, size })) };
   const file = files.find((item) => item.path === path);
@@ -143,6 +147,47 @@ export async function guides(repo: Repo, path?: string, offset = 0) {
     path,
     text: body.slice(offset, end),
     nextOffset: end < body.length ? end : null,
+  };
+}
+
+export async function contributionRules(repo: Repo, directory: string) {
+  const { sha, files } = await guideIndex(repo);
+  const prefix = directory ? directory.replace(/\/$/, "") + "/" : "";
+  const relevant = files.filter(
+    ({ path }) =>
+      /^(?:(?:docs|\.github)\/)?contributing(?:\.(?:md|rst|txt))?$/i.test(
+        path,
+      ) ||
+      (path.endsWith("AGENTS.md") &&
+        prefix.startsWith(path.slice(0, -"AGENTS.md".length))),
+  );
+  const selected = relevant.slice(0, 5);
+  const sources = await Promise.all(
+    selected.map(async ({ path, oid, size }) => {
+      if (size > 1024 * 1024) return { path, skipped: "Over 1 MiB" };
+      const lines = (await git(repo.name, "cat-file", "blob", oid)).split("\n");
+      const matches = lines.flatMap((line, index) =>
+        /\b(?:cla|dco|sign.off|assign\w*|claim|before|must|require[ds]?|test[s]?|AI|LLM|agent[s]?|pull request)\b/i.test(
+          line,
+        )
+          ? [{ line: index + 1, text: line.trim().slice(0, 240) }]
+          : [],
+      );
+      return {
+        path,
+        excerpts: matches.slice(0, 6),
+        matchingLines: matches.length,
+      };
+    }),
+  );
+  return {
+    sha,
+    sources,
+    remaining: relevant.slice(selected.length).map((file) => file.path),
+    templates: files
+      .filter((file) => /template/i.test(file.path))
+      .map((file) => file.path)
+      .slice(0, 12),
   };
 }
 

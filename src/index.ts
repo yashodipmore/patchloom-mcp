@@ -20,6 +20,7 @@ import {
   Publisher,
 } from "./publish.js";
 import { instructions, registerPlaybook } from "./playbook.js";
+import { clientAnalyst, missionInput, orchestrate } from "./orchestrator.js";
 
 const server = new McpServer(
   { name: "patchloom-mcp", version: "0.1.0" },
@@ -32,7 +33,10 @@ function tool<S extends z.ZodRawShape>(
   name: string,
   description: string,
   shape: S,
-  run: (args: z.output<z.ZodObject<S>>) => Promise<Record<string, unknown>>,
+  run: (
+    args: z.output<z.ZodObject<S>>,
+    signal: AbortSignal,
+  ) => Promise<Record<string, unknown>>,
   output: z.ZodRawShape = {},
 ) {
   const write = name === "publish";
@@ -55,9 +59,9 @@ function tool<S extends z.ZodRawShape>(
         ].includes(name),
       },
     },
-    async (args: unknown) => {
+    async (args: unknown, extra) => {
       try {
-        const data = await run(inputSchema.parse(args));
+        const data = await run(inputSchema.parse(args), extra.signal);
         const serialized = JSON.stringify(data);
         if (serialized.length > 95000)
           throw new PublicError("Output too long. Reduce the page limit.");
@@ -144,6 +148,36 @@ async function forge(name: string, selected?: "origin" | "upstream") {
       : (project.upstream ?? project.origin),
   );
 }
+tool(
+  "orchestrate",
+  "Coordinate specialist agents for one repository. Discover unassigned issues, plan an issue fix by id, review a PR/MR by id, or prepare a local change. Inspect reports and warnings, then follow handoffs. Read-only.",
+  missionInput,
+  async (args, signal) => orchestrate(args, clientAnalyst(server, signal)),
+  {
+    mission: missionInput.mission,
+    repo,
+    project: z.string(),
+    recommendation: z.string(),
+    blockers: z.array(z.string()),
+    reports: z.array(
+      z.object({
+        role: z.string(),
+        evidence: z.record(z.string(), z.unknown()).optional(),
+        error: z.string().optional(),
+        analysis: z.string().optional(),
+        analysisError: z.string().optional(),
+      }),
+    ),
+    warnings: z.array(z.string()),
+    actions: z.array(z.string()),
+    handoffs: z.array(
+      z.object({
+        tool: z.string(),
+        arguments: z.record(z.string(), z.unknown()),
+      }),
+    ),
+  },
+);
 tool(
   "workspace_list",
   "Discover fork mappings, current branches and publishing mode.",
