@@ -10,7 +10,7 @@
 
 **Coordinate a team of contribution agents from your editor.** Patchloom is a local [Model Context Protocol](https://modelcontextprotocol.io/) server for GitHub and GitLab. It connects your checkout to upstream issues, code reviews and CI runs.
 
-[Quickstart](#quickstart) · [Agents](#agent-workflows) · [Tools](#tools) · [Configuration](#credentials-and-publishing) · [Contributing](CONTRIBUTING.md)
+[Website](https://yashodipmore.github.io/patchloom-mcp/) · [Quickstart](#quickstart) · [Agents](#agent-workflows) · [Tools](#tools) · [Configuration](#credentials-and-publishing) · [Contributing](CONTRIBUTING.md)
 
 > “Find an unassigned issue in LangChain. Check whether someone already has a PR open, then show me the relevant package rules and tests.”
 
