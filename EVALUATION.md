@@ -41,7 +41,9 @@ The ten original PR heads in the command order below were `9bd114ec`, `697f55b8`
 
 On GitLab CLI, discovery and preparation worked. [Issue 8898](https://gitlab.com/gitlab-org/cli/-/issues/8898) and [MR 4833](https://gitlab.com/gitlab-org/cli/-/merge_requests/4833) returned partial results because the notes endpoint returned HTTP 401 without a token. Authenticated GitLab coverage remains unverified.
 
-The live smoke test exercised all 17 tools, five prompts and the playbook. All four previews were non-publishing. A synthetic publish attempt was rejected locally. Automated fixtures covered write semantics and optional sampling, including a declined request. No live model was evaluated, no external project code was executed and no upstream content was posted.
+The original live smoke test exercised all 17 tools available at the time, five prompts and the playbook. All four previews were non-publishing. A synthetic publish attempt was rejected locally. Automated fixtures covered write semantics and optional sampling, including a declined request. No live model was evaluated, no external project code was executed and no upstream content was posted.
+
+On 24 December 2026, a separate read-only check exercised three authenticated GitHub reads and eleven additional write previews. It used a real MCP client with publishing disabled. Automated tests simulated GitHub mutations and exercised a push to a temporary local bare repository. Live GitHub writes and account-specific permissions remain unverified.
 
 ## Repeat the read-only comparison
 

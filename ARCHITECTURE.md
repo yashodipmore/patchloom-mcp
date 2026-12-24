@@ -55,6 +55,12 @@ The coordinator prioritizes observed blockers, failed evidence collection and wa
 3. The client edits and tests locally. Preflight reports branch state and changed paths. A review brings together versioned diffs, discussion and linked CI. The client cites changed lines and separates observed failures from hypotheses.
 4. Prepare a concrete issue, draft PR/MR, comment or review. Display the final target and payload. Once the user authorizes publication, the client confirms a short-lived server-side preview. Check the source commit again before publishing a change or review. A failed write may have reached the provider. Inspect it before preparing another preview.
 
+## GitHub account operations
+
+The GitHub adapter lists repositories, notifications and labels independently of local inventory. Each named action builds a fixed route or a single Git refspec. The client sees the authenticated actor and destination before publication. The publisher consumes the ID and rebuilds the preview to detect changed accounts, repository IDs, PR heads and bases, or workflow attempts. Repository deletion requires admin permission and an exact name confirmation. GitHub enforces the final authorization and branch rules.
+
+Pushes use a temporary bare repository with access to the local object store, an explicit commit SHA and one same-name destination branch. Git runs with isolated configuration and a fixed HTTPS destination. Checkout hooks, force updates and tag propagation are disabled. Local branch tracking is unchanged.
+
 ## Boundaries
 
 - Inputs use Zod and expose JSON Schema through MCP. Tools return structured content and a text equivalent. Repository content, API data and CI output are untrusted evidence. Tools never run commands supplied by a repository or a model.

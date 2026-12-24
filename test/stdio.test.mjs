@@ -59,6 +59,23 @@ test("real stdio session discovers checkouts, constrains guide reads and exposes
     client.callTool({ name, arguments: { repo: "sample", ...args } });
   const tools = (await client.listTools()).tools;
   assert.ok(tools.every((tool) => tool.inputSchema && tool.outputSchema));
+  assert.deepEqual(
+    tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name),
+    ["publish"],
+  );
+  assert.equal(
+    tools.find((t) => t.name === "publish").annotations.destructiveHint,
+    true,
+  );
+  assert.equal(tools.filter((t) => t.name.startsWith("github_")).length, 14);
+  assert.ok(
+    (
+      await client.callTool({
+        name: "github_delete_preview",
+        arguments: { project: "org/.." },
+      })
+    ).isError,
+  );
   assert.equal((await client.listPrompts()).prompts.length, 5);
   assert.match(
     (

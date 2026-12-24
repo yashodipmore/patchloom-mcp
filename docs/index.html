@@ -113,7 +113,7 @@
             ><svg><use href="#flow" /></svg><strong>4</strong> Workflows</a
           >
           <a href="#tools"
-            ><svg><use href="#box" /></svg><strong>17</strong> MCP tools</a
+            ><svg><use href="#box" /></svg><strong>31</strong> MCP tools</a
           >
           <a href="#prompts"
             ><svg><use href="#terminal" /></svg><strong>5</strong> Built-in prompts</a
@@ -308,6 +308,44 @@
               <dd>Submit a preview using its single-use confirmation ID when writes are enabled.</dd>
             </dl>
           </details>
+          <details>
+            <summary>GitHub account and repositories</summary>
+            <dl>
+              <dt>github_repositories</dt>
+              <dd>List accessible repositories, including projects outside the workspace.</dd>
+              <dt>github_notifications</dt>
+              <dd>Read notification threads without marking them read.</dd>
+              <dt>github_create_preview</dt>
+              <dd>Create a personal repository. Defaults to private.</dd>
+              <dt>github_fork_preview</dt>
+              <dd>Fork a repository into the signed-in account.</dd>
+              <dt>github_branch_preview</dt>
+              <dd>Create a remote branch from a selected branch.</dd>
+              <dt>github_push_preview</dt>
+              <dd>Push committed history to the same branch on origin without force. Checkout hooks are skipped.</dd>
+              <dt>github_delete_preview</dt>
+              <dd>Delete a remote repository with admin access and exact owner/name confirmation.</dd>
+            </dl>
+          </details>
+          <details>
+            <summary>GitHub maintenance</summary>
+            <dl>
+              <dt>github_approve_preview</dt>
+              <dd>Approve another contributor’s PR at the reviewed commit.</dd>
+              <dt>github_merge_preview</dt>
+              <dd>Merge, squash or rebase a reviewed PR.</dd>
+              <dt>github_labels</dt>
+              <dd>List repository label definitions.</dd>
+              <dt>github_label_definition_preview</dt>
+              <dd>Create, edit or delete a label across the entire repository.</dd>
+              <dt>github_label_preview</dt>
+              <dd>Add or remove a label on one issue or PR.</dd>
+              <dt>github_assignees_preview</dt>
+              <dd>Add or remove assignees on an issue or PR.</dd>
+              <dt>github_rerun_preview</dt>
+              <dd>Retry failed jobs or the entire failed workflow.</dd>
+            </dl>
+          </details>
           <details id="prompts">
             <summary>Built-in prompts</summary>
             <p>
@@ -393,8 +431,8 @@ chmod 600 .env</code></pre>
           <div class="eyebrow">Configuration</div>
           <h2>How it runs</h2>
           <p class="lead">
-            Patchloom runs as a local TypeScript MCP server over stdio. Your client handles editing, testing,
-            committing, and pushing.
+            Patchloom runs as a local TypeScript MCP server over stdio. Your client handles editing, testing
+            and committing. Patchloom can preview and publish a GitHub push.
           </p>
         </div>
         <div class="reference">
@@ -407,7 +445,8 @@ chmod 600 .env</code></pre>
             </p>
             <p>
               Public work targets <code>upstream</code> when configured, falling back to <code>origin</code>.
-              Choose <code>origin</code> for CI runs on your fork.
+              Choose <code>origin</code> for CI runs on your fork. Authenticated GitHub account tools can
+              also access projects outside the workspace using explicit owner/repository names.
             </p>
           </details>
           <details>

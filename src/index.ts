@@ -4,6 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { PublicError, writable } from "./config.js";
 import { Forge } from "./forge.js";
+import { GitHub, actions, projectName } from "./github.js";
 import {
   guides,
   inventory,
@@ -27,6 +28,7 @@ const server = new McpServer(
   { instructions },
 );
 const publisher = new Publisher();
+const github = new GitHub();
 registerPlaybook(server);
 
 function tool<S extends z.ZodRawShape>(
@@ -49,7 +51,7 @@ function tool<S extends z.ZodRawShape>(
       outputSchema: z.looseObject(output),
       annotations: {
         readOnlyHint: !write,
-        destructiveHint: false,
+        destructiveHint: write,
         idempotentHint: !write && !name.endsWith("_preview"),
         openWorldHint: ![
           "workspace_list",
@@ -128,7 +130,7 @@ const planned = {
     .object({
       provider: z.string(),
       project: z.string(),
-      method: z.literal("POST"),
+      method: z.enum(["POST", "PUT", "PATCH", "DELETE", "GIT_PUSH"]),
       path: z.string(),
       body: z.record(z.string(), z.unknown()),
     })
@@ -348,12 +350,129 @@ tool(
     ),
   planned,
 );
+const accountPage = { page: id.default(1), limit: id.max(50).default(20) };
+tool(
+  "github_repositories",
+  "List accessible GitHub repositories, including those outside the workspace.",
+  { ...accountPage, ownedOnly: z.boolean().default(false) },
+  (a) => github.repositories(a),
+  items,
+);
+tool(
+  "github_notifications",
+  "List GitHub notifications without marking them read. Defaults to unread threads.",
+  {
+    ...accountPage,
+    all: z.boolean().default(false),
+    participating: z.boolean().default(false),
+  },
+  (a) => github.notifications(a),
+  items,
+);
+tool(
+  "github_create_preview",
+  "Preview only. Create a personal repository. Private by default.",
+  actions.create,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "create", ...a })),
+  planned,
+);
+tool(
+  "github_fork_preview",
+  "Preview only. Fork a GitHub repository into the signed-in account.",
+  actions.fork,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "fork", ...a })),
+  planned,
+);
+tool(
+  "github_branch_preview",
+  "Preview only. Create a remote branch from the current tip of a GitHub branch.",
+  actions.branch,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "branch", ...a })),
+  planned,
+);
+tool(
+  "github_push_preview",
+  "Preview only. Push the checked-out commit to the same branch on GitHub origin. No force or uncommitted files. Inspect history first.",
+  actions.push,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "push", ...a })),
+  planned,
+);
+tool(
+  "github_approve_preview",
+  "Preview only. Approve someone else's open PR at its exact reviewed head.",
+  actions.approve,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "approve", ...a })),
+  planned,
+);
+tool(
+  "github_merge_preview",
+  "Preview only. Merge an open PR at its exact reviewed head into its base branch.",
+  actions.merge,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "merge", ...a })),
+  planned,
+);
+tool(
+  "github_labels",
+  "List label definitions on one GitHub repository.",
+  { ...accountPage, project: projectName },
+  (a) => github.labels(a),
+  items,
+);
+tool(
+  "github_label_definition_preview",
+  "Preview only. Create, update or delete a repository-wide label definition. For a single issue or PR use github_label_preview.",
+  actions.definition,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "definition", ...a })),
+  planned,
+);
+tool(
+  "github_label_preview",
+  "Preview only. Add or remove a label on an issue or PR.",
+  actions.label,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "label", ...a })),
+  planned,
+);
+tool(
+  "github_assignees_preview",
+  "Preview only. Add or remove assignees on an issue or PR.",
+  actions.assignees,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "assignees", ...a })),
+  planned,
+);
+tool(
+  "github_rerun_preview",
+  "Preview only. Restart failed jobs or the entire failed Actions workflow. May consume CI minutes.",
+  actions.rerun,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "rerun", ...a })),
+  planned,
+);
+tool(
+  "github_delete_preview",
+  "Preview only. Delete a remote GitHub repository. Destructive. Requires admin access and exact owner/name at publish.",
+  actions.delete,
+  async (a) =>
+    publisher.preview(await github.prepare({ action: "delete", ...a })),
+  planned,
+);
 tool(
   "publish",
-  "Post the exact preview once, within five minutes. Requires PATCHLOOM_WRITES=true and explicit human approval of that preview.",
-  { confirmationId: z.string().uuid() },
-  async (a) => publisher.publish(a.confirmationId),
-  { project: z.string(), id: z.number() },
+  "Execute one preview within five minutes only after explicit human approval. For repository deletion also supply confirmTarget as the exact owner/name.",
+  {
+    confirmationId: z.string().uuid(),
+    confirmTarget: projectName.optional(),
+  },
+  async (a) => publisher.publish(a.confirmationId, a.confirmTarget),
+  { project: z.string(), id: z.number().optional() },
 );
 
 await server.connect(new StdioServerTransport());

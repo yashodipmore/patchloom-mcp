@@ -14,6 +14,7 @@ export type RequestFn = (
   path: string,
   query?: Record<string, string | number>,
   body?: Row,
+  method?: "POST" | "PUT" | "DELETE" | "PATCH",
 ) => Promise<unknown>;
 
 export function prefix(remote: Remote) {
@@ -22,14 +23,20 @@ export function prefix(remote: Remote) {
     : "/projects/" + encodeURIComponent(remote.project);
 }
 
-export const request: RequestFn = async (remote, path, query = {}, body) => {
+export const request: RequestFn = async (
+  remote,
+  path,
+  query = {},
+  body,
+  method,
+) => {
   const github = remote.provider === "github";
   const base = github ? "https://api.github.com" : "https://gitlab.com/api/v4";
   const url = new URL(base + path);
   for (const [key, value] of Object.entries(query))
     url.searchParams.set(key, String(value));
   const token = await credential(remote.provider);
-  if (body && !token)
+  if ((body || method) && !token)
     throw new PublicError(
       "Set a provider token or configure GitHub CLI before publishing.",
     );
@@ -45,7 +52,7 @@ export const request: RequestFn = async (remote, path, query = {}, body) => {
   try {
     const response = await fetch(url, {
       headers,
-      method: body ? "POST" : "GET",
+      method: method ?? (body ? "POST" : "GET"),
       body: JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.timeout(18000),
@@ -77,6 +84,8 @@ export const request: RequestFn = async (remote, path, query = {}, body) => {
         401: "Check credentials.",
         403: "Check permissions and rate limits.",
         404: "Check project, branch, number and access.",
+        405: "Check mergeability and branch rules.",
+        409: "Check the latest revision and repository state.",
         422: "Check fields, existing requests and branch differences.",
       };
       throw new PublicError(
@@ -87,6 +96,11 @@ export const request: RequestFn = async (remote, path, query = {}, body) => {
           (hints[response.status] || "Provider request failed."),
       );
     }
+    if (
+      method &&
+      (response.status === 204 || (response.status === 201 && !response.body))
+    )
+      return {};
     if (!response.body) throw new PublicError("Provider returned no data.");
     const chunks: Buffer[] = [];
     let length = 0;
@@ -96,6 +110,7 @@ export const request: RequestFn = async (remote, path, query = {}, body) => {
         throw new PublicError("Response too large. Request a smaller page.");
       chunks.push(Buffer.from(chunk));
     }
+    if (!length && method && response.status === 201) return {};
     return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
   } catch (error) {
     if (error instanceof PublicError) throw error;

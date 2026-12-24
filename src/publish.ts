@@ -11,7 +11,20 @@ type Plan = {
   guard?: Guard;
   target?: string;
 };
-type Pending = { plan: Plan; expires: number };
+export type GitHubPlan = {
+  preview: {
+    provider: "github";
+    project: string;
+    method: "POST" | "PUT" | "DELETE" | "PATCH" | "GIT_PUSH";
+    path: string;
+    body: Row;
+    actor: string;
+    details: Row;
+  };
+  confirmTarget?: string;
+  execute: () => Promise<Row>;
+};
+type Pending = { plan: Plan | GitHubPlan; expires: number };
 
 export async function prepareChange(
   source: Forge,
@@ -118,17 +131,19 @@ export async function prepareReview(
 export class Publisher {
   private pending = new Map<string, Pending>();
   constructor(private enabled = writable) {}
-  preview(plan: Plan) {
-    const { forge, path, body, guard, target } = plan;
-    const preview = {
-      provider: forge.remote.provider,
-      project: forge.remote.project,
-      target,
-      method: "POST",
-      path,
-      body,
-      expectedSha: guard?.sha,
-    };
+  preview(plan: Plan | GitHubPlan) {
+    const preview =
+      "execute" in plan
+        ? structuredClone(plan.preview)
+        : {
+            provider: plan.forge.remote.provider,
+            project: plan.forge.remote.project,
+            target: plan.target,
+            method: "POST",
+            path: plan.path,
+            body: structuredClone(plan.body),
+            expectedSha: plan.guard?.sha,
+          };
     if (!this.enabled) return { preview, publishing: "disabled" as const };
     for (const [key, value] of this.pending)
       if (value.expires <= Date.now()) this.pending.delete(key);
@@ -144,7 +159,7 @@ export class Publisher {
       expiresAt: new Date(expires).toISOString(),
     };
   }
-  async publish(id: string) {
+  async publish(id: string, confirmTarget?: string) {
     if (!this.enabled)
       throw new PublicError(
         "Publishing disabled. Enable PATCHLOOM_WRITES and restart.",
@@ -153,7 +168,17 @@ export class Publisher {
     this.pending.delete(id);
     if (!item || item.expires <= Date.now())
       throw new PublicError("Unknown, expired or consumed preview.");
-    const { forge, path, body, guard } = item.plan;
+    const { plan } = item;
+    if ("execute" in plan) {
+      if (plan.confirmTarget !== confirmTarget)
+        throw new PublicError(
+          "Repository confirmation mismatch. Preview the action again.",
+        );
+      return plan.execute();
+    }
+    if (confirmTarget !== undefined)
+      throw new PublicError("Unexpected repository confirmation.");
+    const { forge, path, body, guard } = plan;
     if (guard && (await guard.read()) !== guard.sha)
       throw new PublicError(
         "Commit changed since preview. Review the latest version.",

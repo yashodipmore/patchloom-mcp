@@ -108,7 +108,7 @@ Pass the project-local change number. The reviewer hands the head SHA to the CI 
 
 ### Prepare a submission
 
-Readiness checks your branch, tracking state and working tree. The coordinator surfaces blockers before suggesting a preview. You handle editing, testing, committing and pushing with your development tools.
+Readiness checks your branch, tracking state and working tree. The coordinator surfaces blockers before suggesting a preview. Edit, test and commit locally. For GitHub, you can then preview a push with Patchloom.
 
 ```json
 {
@@ -180,6 +180,33 @@ Use `nextPage` for lists. A full final page can lead to an empty page. For long 
 
 </details>
 
+### GitHub account tools
+
+These authenticated tools can reach repositories outside your workspace. Supply `project` as `owner/repository`. For a push, use the local checkout name in `repo`. Account lists accept `page` and `limit` (up to 50). Follow `nextPage` to continue.
+
+| Tool | Behavior |
+| --- | --- |
+| `github_repositories` | List accessible repositories. Use `ownedOnly: true` for personal repositories. |
+| `github_notifications` | Read unread threads without marking them read. Set `all: true` to include read threads. |
+| `github_labels` | List repository label names, colors and descriptions. |
+| `github_create_preview` | Create a personal repository by `name`. Defaults to private. Set `autoInit: true` to initialize it. |
+| `github_fork_preview` | Fork a project into your account. Optionally specify `name` and `defaultBranchOnly`. |
+| `github_branch_preview` | Create a remote `branch` from `from` or the project's default branch. |
+| `github_push_preview` | Push the checked-out `branch` to the same branch on GitHub origin over HTTPS. Only committed history is included. |
+| `github_approve_preview` | Approve another author's open, ready PR by `id` and `reviewedSha`. |
+| `github_merge_preview` | Directly merge by `id` and `reviewedSha`. Choose `merge`, `squash` or `rebase` as the method. |
+| `github_label_preview` | Add or remove one `label` on an issue or PR by `id` and `operation`. |
+| `github_label_definition_preview` | Create, update or delete a repository-wide label. Use six hex digits for `color`. Deleting affects all issues and PRs. |
+| `github_assignees_preview` | Add or remove up to ten GitHub usernames in `assignees` for an issue or PR by `id`. |
+| `github_rerun_preview` | Retry failed jobs for a failed Actions `runId`. Use `scope: "all"` for the entire workflow. This may consume CI minutes. |
+| `github_delete_preview` | Delete the remote repository. Requires admin access and a second exact name check during publication. |
+
+For example, call `github_branch_preview` with `{"project":"octocat/example","branch":"fix/parser"}`. Inspect the account, destination and commit. After explicit approval, pass the returned `confirmationId` to `publish` within five minutes. Each operation requires its own preview. The coordinator remains read-only.
+
+**Before pushing**, inspect the outgoing commits, including any private history. Pushes use the configured GitHub credential and a temporary bare repository. They skip checkout hooks, including Git LFS hooks, and never force-update branches. Use your normal Git client for LFS or mandatory pre-push hooks.
+
+**Before deleting**, confirm the entire repository should be removed. The client must supply both `confirmationId` and the exact case-sensitive `confirmTarget` from the preview details to `publish`. Recovery may be impossible. [GitHub requires deletion permission](https://docs.github.com/en/rest/repos/repos#delete-a-repository), including `delete_repo` for OAuth and classic tokens. Patchloom never requests additional scopes automatically.
+
 ## Credentials and publishing
 
 Patchloom reads `.env` beside package.json on startup. Process environment variables take precedence. Relative paths resolve from the installation directory.
@@ -194,7 +221,7 @@ Use anonymous access for supported public reads or grant the minimum provider pe
 
 For publishing, enable writes locally and restart the client. Configure the client to ask before calling `publish`. A preview returns a five-minute single-use `confirmationId` to that same session. The client must obtain human approval. The server can check the ID, expiry and applicable commit SHA. It cannot verify who approved the preview. If a submission times out, check the provider before preparing another.
 
-Use a pushed feature branch for `change_preview`. The target defaults to upstream's default branch and the change defaults to draft. GitHub review feedback uses COMMENT. GitLab feedback creates a merge request note. Local editing, committing, pushing, approving and merging stay with the contributor and their client.
+Use a pushed feature branch for `change_preview`. The target defaults to upstream's default branch and the change defaults to draft. GitHub `review_preview` uses COMMENT. GitLab feedback creates a merge request note. GitHub approval and merge each require a separate preview. Repository permissions, branch rules and organization policies still apply.
 
 ## Contributing
 
