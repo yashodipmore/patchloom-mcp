@@ -1,7 +1,6 @@
 {
   "name": "patchloom-mcp",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "description": "Local MCP contribution tools for GitHub and GitLab forks",
   "type": "module",
   "bin": {
@@ -13,7 +12,10 @@
     "scripts/codex.mjs",
     "README.md",
     "ARCHITECTURE.md",
-    ".env.example"
+    ".env.example",
+    "server.json",
+    "SECURITY.md",
+    "EVALUATION.md"
   ],
   "engines": {
     "node": ">=22.13"
@@ -24,16 +26,22 @@
     "start": "node dist/index.js",
     "test": "npm run build && node --test test/*.test.mjs",
     "check": "tsc --noEmit",
-    "format:check": "prettier --check src test scripts"
+    "format:check": "prettier --check src test scripts",
+    "prepack": "npm run build",
+    "conformance": "npm run build && node scripts/conformance.mjs",
+    "inspect": "npx --yes @modelcontextprotocol/inspector@2.20.0 node dist/index.js",
+    "bundle": "npm run build && node scripts/bundle.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@modelcontextprotocol/node": "2.1.3",
+    "@modelcontextprotocol/server": "2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "prettier": "^3.5.0",
     "typescript": "~5.9.3",
-    "prettier": "^3.5.0"
+    "@modelcontextprotocol/sdk": "^1.32.3"
   },
   "author": "Yashodip More",
   "repository": {
@@ -48,5 +56,10 @@
     "gitlab",
     "code-review",
     "open-source"
-  ]
+  ],
+  "license": "MIT",
+  "mcpName": "io.github.yashodipmore/patchloom-mcp",
+  "publishConfig": {
+    "access": "public"
+  }
 }

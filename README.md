@@ -18,6 +18,10 @@ Call `orchestrate` with a repository and a mission. The coordinator runs indepen
 
 ## Quickstart
 
+[Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.2.0%252Fpatchloom-mcp-0.2.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D) · [Download the Claude Desktop bundle](https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp.mcpb) · [MIT license](LICENSE)
+
+The VS Code installer starts the pinned v0.2.0 release via `npx` with publishing disabled. Open the folder containing your checkouts in VS Code. Run **MCP: List Servers** and start **patchloom**. To use a different parent folder, edit `PATCHLOOM_WORKSPACE` in the server configuration. For a source checkout, follow the steps below.
+
 You’ll need Node.js 22.13 or newer, npm, Git with `--no-lazy-fetch` support, and an MCP client. From the directory containing your trusted GitHub or GitLab checkouts, run the following commands.
 
 ```sh
@@ -42,22 +46,29 @@ npm run codex
 
 The launcher starts a session in the configured workspace with Patchloom enabled. Run `npm run codex -- mcp list` to check the configuration.
 
-### Other MCP clients
+### Claude Desktop, Cursor and Windsurf
 
-For clients that use an `mcpServers` configuration, replace `/mcp/dist/index.js` with the absolute path to your compiled server. Configure the workspace in `.env` as above.
+In Claude Desktop, open the downloaded MCP bundle and select the folder containing your repositories. For manual setup, merge the following entry into the appropriate client configuration. Replace the workspace path with an absolute path, then restart the client.
+
+| Client | Configuration |
+| --- | --- |
+| Claude Desktop | Settings → Developer → Edit Config (`claude_desktop_config.json`) |
+| Cursor | `~/.cursor/mcp.json` or the project’s `.cursor/mcp.json` |
+| Windsurf | Cascade → MCP Servers → View raw config, typically `~/.codeium/windsurf/mcp_config.json` |
 
 ```json
 {
   "mcpServers": {
     "patchloom": {
-      "command": "node",
-      "args": [
-        "/mcp/dist/index.js"
-      ]
+      "command": "npx",
+      "args": ["-y", "https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp-0.2.0.tgz"],
+      "env": { "PATCHLOOM_WORKSPACE": "/absolute/path/to/OSS" }
     }
   }
 }
 ```
+
+For a local build, use `node` as the command and `["/absolute/path/to/patchloom-mcp/dist/index.js"]` as the arguments. The packaged server defaults to its launch directory. The Git checkout defaults to its parent directory.
 
 After connecting, ask the assistant to call `workspace_list`. You should see each supported checkout, its current branch and its remotes. Check `skipped` for folders without a supported Git checkout. Direct execution of `node dist/index.js` waits for MCP messages on stdin.
 
@@ -130,7 +141,11 @@ The default agents use Git and provider data with deterministic checks. Set `mod
 
 ## Tools
 
-**Coordinate** · `orchestrate`
+**Coordinate** · `orchestrate`, `solve_issue`, `validate_regression`, `contribution_history`
+
+- Call `solve_issue` with `repo`, issue `id`, relevant paths and source text in `source`, and `modelAssistance: true`. The client must support sampling. After consent, its model receives the supplied excerpt (up to 16,000 characters) and bounded issue and project evidence. Review the proposed diff and regression test before applying them locally.
+- Run the same regression test on the baseline and candidate commits. Pass `repo`, `beforeRun`, `beforeSha`, `afterRun`, `afterSha`, and the exact `job` name to `validate_regression`. Optionally specify `remote` as `origin` or `upstream`. The result compares unique named jobs in the same workflow and stage. Verify the individual test in the logs.
+- Enable `PATCHLOOM_HISTORY=true` to persist workflow and publication metadata in SQLite under `~/.local/state/patchloom` or `PATCHLOOM_HISTORY_DIR`. Call `contribution_history` with optional `project`, `limit` and `before` (the previous page’s `nextBefore`). History is scoped to the workspace. It stores timestamps, project, operation, issue or PR number, available revision and outcome. Stop the server and remove the database to clear it.
 
 **Explore the checkout** · `workspace_list`, `local_preflight`, `project_guides`, `project_patterns`
 
@@ -207,6 +222,14 @@ For example, call `github_branch_preview` with `{"project":"octocat/example","br
 
 **Before deleting**, confirm the entire repository should be removed. The client must supply both `confirmationId` and the exact case-sensitive `confirmTarget` from the preview details to `publish`. Recovery may be impossible. [GitHub requires deletion permission](https://docs.github.com/en/rest/repos/repos#delete-a-repository), including `delete_repo` for OAuth and classic tokens. Patchloom never requests additional scopes automatically.
 
+## Access and transports
+
+By default Patchloom exposes all 34 tools. Set `PATCHLOOM_TOOLSETS` to a comma-separated subset of `local,workflows,issues,ci,account,contributions,repositories,maintenance,deletion,history,validation`. Set `PATCHLOOM_TOOLS` for an exact allowlist within those groups. For example, `PATCHLOOM_TOOLS=workspace_list,local_preflight` exposes two local checks. Workflows include their own local and provider reads. See the [full tool mapping](src/access.ts).
+
+To permit a specific write, enable writes and include both its preview and `publish` in the tool allowlist. Restart after changing configuration. The server checks tool names at startup and rejects unknown entries.
+
+Stdio is the default. For single-user Streamable HTTP, set a dedicated random `PATCHLOOM_HTTP_TOKEN` of at least 32 characters and run `node dist/index.js --http`. Connect to `http://127.0.0.1:3000/mcp` with `Authorization: Bearer <token>`. Set `PATCHLOOM_PORT` to change the port. Use a private tunnel for remote access. Clients with the same bearer token share permissions and pending previews. Use separate server processes for different users.
+
 ## Credentials and publishing
 
 Patchloom reads `.env` beside package.json on startup. Process environment variables take precedence. Relative paths resolve from the installation directory.
@@ -224,6 +247,8 @@ For publishing, enable writes locally and restart the client. Configure the clie
 Use a pushed feature branch for `change_preview`. The target defaults to upstream's default branch and the change defaults to draft. GitHub `review_preview` uses COMMENT. GitLab feedback creates a merge request note. GitHub approval and merge each require a separate preview. Repository permissions, branch rules and organization policies still apply.
 
 ## Contributing
+
+Run `npm run inspect` for MCP Inspector and `npm run conformance` for the official initialization and stateless protocol scenarios. The conformance fixture adds the required diagnostic tools on an ephemeral loopback port. Run `npm run bundle` to build a read-only MCP bundle with production dependencies.
 
 Start with the [contributor guide](CONTRIBUTING.md) and [architecture diagram](ARCHITECTURE.md). The test suite uses temporary Git checkouts, a real MCP stdio client and simulated provider writes. You can run it offline after installing dependencies.
 

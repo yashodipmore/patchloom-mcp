@@ -28,3 +28,10 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run format:check
       - run: npm test
+
+      - name: Inspect the MCP catalog
+        if: matrix.node == 26
+        run: npx --yes @modelcontextprotocol/inspector@2.20.0 --cli node dist/index.js --method tools/list > /dev/null
+      - name: Check both MCP protocol generations
+        if: matrix.node == 26
+        run: npm run conformance

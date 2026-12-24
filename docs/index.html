@@ -116,7 +116,7 @@
             ><svg><use href="#flow" /></svg><strong>4</strong> Workflows</a
           >
           <a href="#tools"
-            ><svg><use href="#box" /></svg><strong>31</strong> MCP tools</a
+            ><svg><use href="#box" /></svg><strong>34</strong> MCP tools</a
           >
           <a href="#prompts"
             ><svg><use href="#terminal" /></svg><strong>5</strong> Built-in prompts</a
@@ -127,13 +127,13 @@
       <section class="wrap split" id="updates">
         <div>
           <div class="eyebrow">Latest updates</div>
-          <h2>Manage GitHub from your editor</h2>
+          <h2>From an issue to a tested fix</h2>
           <p class="lead">
-            Read notifications and list repositories across your account, even when you haven’t cloned them.
-            Create or fork a repository, push a committed branch, manage labels and assignees, approve or
-            merge a PR, and rerun failed jobs.
+            Patchloom v0.2.0 can ask your editor’s model for a patch and regression test using the code
+            you select. Compare CI jobs across commits and keep a local history of contributions.
+            Choose which tools your client can use.
           </p>
-          <a class="text-link" href="#tools">Explore all 31 tools <svg><use href="#down" /></svg></a>
+          <a class="text-link" href="#tools">Explore all 34 tools <svg><use href="#down" /></svg></a>
         </div>
         <div class="release-notes">
           <h3>Preview a push</h3>
@@ -281,6 +281,12 @@
           <details open>
             <summary>Coordination</summary>
             <dl>
+              <dt>solve_issue</dt>
+              <dd>Request a proposed patch and regression test through client sampling.</dd>
+              <dt>validate_regression</dt>
+              <dd>Compare a named CI job on two exact commit revisions.</dd>
+              <dt>contribution_history</dt>
+              <dd>Browse past workflow and publication events when local history is enabled.</dd>
               <dt>orchestrate</dt>
               <dd>
                 Run discover, plan, review, or prepare. Supply an issue or change number for plan or review.
@@ -407,6 +413,11 @@
             You’ll need Node.js 22.13 or newer, npm, Git with <code>--no-lazy-fetch</code> support, and an MCP
             client.
           </p>
+          <p class="lead">
+            <a href="https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.2.0%252Fpatchloom-mcp-0.2.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D">Install in VS Code</a> ·
+            <a href="https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp.mcpb">Download the Claude Desktop bundle</a> ·
+            <a href="https://github.com/yashodipmore/patchloom-mcp#quickstart">Cursor and Windsurf setup</a>
+          </p>
           <div class="setup-grid">
             <div>
               <h3>1. Install the server</h3>
@@ -462,7 +473,7 @@ chmod 600 .env</code></pre>
           <div class="eyebrow">Configuration</div>
           <h2>How it runs</h2>
           <p class="lead">
-            Patchloom runs as a local TypeScript MCP server over stdio. Your client handles editing, testing
+            Patchloom runs as a local TypeScript MCP server over stdio or authenticated Streamable HTTP. Your client handles editing, testing
             and committing. Patchloom can preview and publish a GitHub push.
           </p>
         </div>

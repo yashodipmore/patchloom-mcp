@@ -6,12 +6,16 @@ import { parseEnv, promisify } from "node:util";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const file = resolve(root, ".env");
-const settings = {
+export const settings = {
   ...(existsSync(file) ? parseEnv(readFileSync(file, "utf8")) : {}),
   ...process.env,
 };
 export const workspace = realpathSync(
-  resolve(root, settings.PATCHLOOM_WORKSPACE || ".."),
+  resolve(
+    root,
+    settings.PATCHLOOM_WORKSPACE ||
+      (existsSync(resolve(root, ".git")) ? ".." : process.cwd()),
+  ),
 );
 export const writable = settings.PATCHLOOM_WRITES === "true";
 export type Provider = "github" | "gitlab";

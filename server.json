@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.yashodipmore/patchloom-mcp",
+  "title": "Patchloom MCP",
+  "description": "Local MCP contribution tools for GitHub and GitLab forks",
+  "repository": {
+    "url": "https://github.com/yashodipmore/patchloom-mcp",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp.mcpb",
+      "fileSha256": "31b61b286025c86b21f2c60247e4ac88027177cde93f81f20e19f0e98599665d",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

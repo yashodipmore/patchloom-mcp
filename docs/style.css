@@ -885,3 +885,9 @@ footer .brand {
     transition: none !important;
   }
 }
+
+#setup .lead a {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

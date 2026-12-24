@@ -1,10 +1,10 @@
 # Patchloom MCP
 
-Patchloom gives an MCP client a contributor's view of a local collection of forks. The client supplies reasoning, editing and the conversation with the contributor. The server supplies evidence, reusable instructions and narrowly scoped actions. It runs locally over stdio. Each client process has its own workspace and pending actions.
+Patchloom gives an MCP client a contributor's view of a local collection of forks. The client supplies reasoning, editing and the conversation with the contributor. The server supplies evidence, reusable instructions and narrowly scoped actions. It runs over stdio or authenticated loopback Streamable HTTP. Each server process has one workspace and one set of pending actions. The v2 SDK serves both MCP 2026-07-28 and earlier handshake clients. Modern clients return sampling results through a follow-up request.
 
 ```mermaid
 flowchart TD
-  Client[MCP client] <-->|stdio| Server[Typed tools, prompts and resources]
+  Client[MCP client] <-->|stdio or HTTP| Server[Typed tools, prompts and resources]
   Server --> Local[Workspace inventory and preflight]
   Local --> Git[Local Git and tracked guides]
   Server --> Read[Issue, change and CI queries]
@@ -64,7 +64,7 @@ Pushes use a temporary bare repository with access to the local object store, an
 ## Boundaries
 
 - Inputs use Zod and expose JSON Schema through MCP. Tools return structured content and a text equivalent. Repository content, API data and CI output are untrusted evidence. Tools never run commands supplied by a repository or a model.
-- The configured workspace contains trusted local Git checkouts. Limit file reads to an allowlist of tracked documentation blobs. Ignore symlinks. Restrict API destinations to github.com and gitlab.com with separate credentials, no redirects or arbitrary endpoint tool. No persistent database or telemetry.
+- The configured workspace contains trusted local Git checkouts. Limit file reads to an allowlist of tracked documentation blobs. Ignore symlinks. Restrict API destinations to github.com and gitlab.com with separate credentials, no redirects or arbitrary endpoint tool. Optional local SQLite history stores contribution metadata.
 - A preview binds the exact request in process memory, expires after five minutes, and is consumed before network I/O. It guards against accidental or repeated submission. The host is responsible for human approval. The operator controls write access with an environment switch.
 - Providers translate identifiers and payloads. GitHub uses PR numbers and Actions run IDs. GitLab uses project-local IIDs and pipeline IDs. GitLab review feedback is a discussion note. The server leaves merge decisions to maintainers.
 - Detected repository rules can change between checkouts. Read them again after updating. For large reviews, page through files and report omitted hunks. API failures and incomplete coverage must stay visible.

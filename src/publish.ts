@@ -188,6 +188,7 @@ export class Publisher {
     );
     return {
       project: forge.remote.project,
+      action: path.split("/").at(-1),
       id: created.id,
       number: created.number ?? created.iid,
       url: created.html_url ?? created.web_url,
