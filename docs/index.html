@@ -4,9 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Patchloom MCP — Contribution agents for GitHub and GitLab</title>
+    <meta name="author" content="Yashodip More" />
     <meta
       name="description"
-      content="Find open issues, plan fixes, review pull requests and inspect CI with Patchloom, a local TypeScript MCP server for GitHub and GitLab."
+      content="Patchloom MCP by Yashodip More helps you plan contributions, review PRs, diagnose CI failures and manage GitHub repositories from your editor."
     />
     <meta name="theme-color" content="#fafaf7" />
     <meta property="og:title" content="Patchloom MCP" />
@@ -22,7 +23,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap"
     />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=2" />
     <script defer src="site.js"></script>
   </head>
   <body id="top">
@@ -84,11 +85,13 @@
     <main id="main">
       <div class="wrap hero">
         <div class="intro">
-          <div class="eyebrow version">Local MCP server <span>v0.1.0</span></div>
+          <div class="byline">
+            Built by <a href="https://github.com/yashodipmore" rel="author">Yashodip More</a>
+          </div>
           <h1>A team of agents<br />for open source<span>.</span></h1>
           <p>
-            Patchloom helps your coding assistant find issues, plan fixes, review changes, and diagnose CI
-            failures across GitHub and GitLab.
+            Patchloom helps your coding assistant find issues, plan fixes and review CI on GitHub and GitLab.
+            Manage your GitHub repositories and preview changes before publishing.
           </p>
           <div class="buttons">
             <a class="primary" href="#setup"
@@ -120,6 +123,34 @@
           >
         </div>
       </div>
+
+      <section class="wrap split" id="updates">
+        <div>
+          <div class="eyebrow">Latest updates</div>
+          <h2>Manage GitHub from your editor</h2>
+          <p class="lead">
+            Read notifications and list repositories across your account, even when you haven’t cloned them.
+            Create or fork a repository, push a committed branch, manage labels and assignees, approve or
+            merge a PR, and rerun failed jobs.
+          </p>
+          <a class="text-link" href="#tools">Explore all 31 tools <svg><use href="#down" /></svg></a>
+        </div>
+        <div class="release-notes">
+          <h3>Preview a push</h3>
+          <p>
+            Call <code>github_push_preview</code> with your checkout and current branch. Check the destination
+            and commit SHA before authorizing <code>publish</code>. Each confirmation works once for five minutes.
+          </p>
+          <pre><code>{ "repo": "atlas", "branch": "fix/retry-timeout" }</code></pre>
+          <h3>Find the failing CI step</h3>
+          <p>
+            Reviews now check up to 30 runs for the PR’s head commit and distinguish required actions from
+            failures. On n8n PR #48590, Patchloom found the failed typecheck in the 19th run.
+          </p>
+          <a class="text-link" href="https://github.com/yashodipmore/patchloom-mcp/blob/main/EVALUATION.md"
+            >Read the field evaluation <svg><use href="#external" /></svg></a>
+        </div>
+      </section>
 
       <section class="wrap" id="workflows">
         <div class="eyebrow">Workflows</div>
@@ -324,7 +355,7 @@
               <dt>github_push_preview</dt>
               <dd>Push committed history to the same branch on origin without force. Checkout hooks are skipped.</dd>
               <dt>github_delete_preview</dt>
-              <dd>Delete a remote repository with admin access and exact owner/name confirmation.</dd>
+              <dd>Delete a remote repository with admin access, GitHub deletion permission and exact owner/name confirmation.</dd>
             </dl>
           </details>
           <details>
@@ -513,6 +544,7 @@ chmod 600 .env</code></pre>
         <a class="brand" href="#top"
           ><img src="mark.svg" alt="" width="32" height="32" />Patchloom <span>MCP</span></a
         >
+        <span class="credit">Built by <a href="https://github.com/yashodipmore" rel="author">Yashodip More</a></span>
         <a href="https://github.com/yashodipmore/patchloom-mcp">GitHub</a>
         <a href="https://github.com/yashodipmore/patchloom-mcp/blob/main/CONTRIBUTING.md">Contribute</a>
         <a href="https://github.com/yashodipmore/patchloom-mcp/blob/main/SECURITY.md">Security</a>
