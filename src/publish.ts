@@ -50,8 +50,9 @@ export async function prepareChange(
   const guard = { sha: await read(), read };
   const path = target.route("change");
   if (target.github) {
-    const [owner, repo] = source.remote.project.split("/");
-    const sameOwner = owner === target.remote.project.split("/")[0];
+    const [owner = "", repo = ""] = source.remote.project.split("/");
+    const targetOwner = target.remote.project.split("/")[0] ?? "";
+    const sameOwner = owner.toLowerCase() === targetOwner.toLowerCase();
     return {
       forge: target,
       path,
