@@ -20,7 +20,7 @@ The tests create temporary repositories and simulate provider requests. They run
 
 | Change                                | Start here                                                  |
 | ------------------------------------- | ----------------------------------------------------------- |
-| Tool registration and schemas         | [src/index.ts](src/index.ts)                                |
+| Tool registration and schemas         | [src/server.ts](src/server.ts)                                |
 | Specialist agents and handoffs        | [src/orchestrator.ts](src/orchestrator.ts)                  |
 | Prompts and resource text             | [src/playbook.ts](src/playbook.ts)                          |
 | Git discovery and project rules       | [src/workspace.ts](src/workspace.ts)                        |

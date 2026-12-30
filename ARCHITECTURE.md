@@ -59,6 +59,14 @@ The coordinator prioritizes observed blockers, failed evidence collection and wa
 3. The client edits and tests locally. Preflight reports branch state and changed paths. A review brings together versioned diffs, discussion and linked CI. The client cites changed lines and separates observed failures from hypotheses.
 4. Prepare a concrete issue, draft PR/MR, comment or review. Display the final target and payload. Once the user authorizes publication, the client confirms a short-lived server-side preview. Check the source commit again before publishing a change or review. A failed write may have reached the provider. Inspect it before preparing another preview.
 
+## Team triage
+
+The dashboard uses [GitHub organization repositories](https://docs.github.com/en/rest/repos/repos#list-organization-repositories) or [GitLab group projects](https://docs.gitlab.com/api/groups/#list-projects) in organization scope. Workspace scope deduplicates matching remote projects. Projects are processed sequentially, with the two feeds for each fetched concurrently. A feed error stays local to its project. Issue scoring is shared with discovery.
+
+Duplicate detection compares sets of normalized title words after removing common English terms. Exact title matches rank first. Other candidates need at least two shared words and a Jaccard similarity of 0.4 or higher. This heuristic can miss paraphrases, short titles and work outside the selected pages. The issue-reference check remains separate.
+
+Reviewer suggestions use case-sensitive gitignore-style matching and [GitHub file precedence](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) or [GitLab section precedence](https://docs.gitlab.com/user/project/codeowners/reference/). The last matching rule wins per section. Common path patterns, named users, teams and GitLab section defaults are supported. Email owners, escaped paths, bracket patterns and exclusions can be skipped. Check reported lines against the original file. The reader accepts regular files up to 1 MiB and 5,000 lines. These local suggestions cannot establish required approvals.
+
 ## GitHub account operations
 
 The GitHub adapter lists repositories, notifications and labels independently of local inventory. Each named action builds a fixed route or a single Git refspec. The client sees the authenticated actor and destination before publication. The publisher consumes the ID and rebuilds the preview to detect changed accounts, repository IDs, PR heads and bases, or workflow attempts. Repository deletion requires admin permission and an exact name confirmation. GitHub enforces the final authorization and branch rules.

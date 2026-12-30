@@ -1,3 +1,6 @@
+import { dashboard } from "./dashboard.js";
+import { duplicates } from "./triage.js";
+import { reviewerSuggestions } from "./owners.js";
 import {
   baseInput,
   branchImpact,
@@ -83,6 +86,7 @@ export function makeServer() {
             "project_patterns",
             "local_preflight",
             "branch_impact",
+            "reviewer_suggestions",
           ].includes(name),
         },
       },
@@ -355,15 +359,45 @@ export function makeServer() {
       total: z.number(),
     },
   );
+  const comparison = {
+    repo,
+    base: baseInput,
+    offset: z.number().int().nonnegative().default(0),
+    limit: z.number().int().min(1).max(50).default(25),
+  };
+  tool(
+    "reviewer_suggestions",
+    "Suggest reviewers from the local target branch CODEOWNERS for committed paths. Check skippedLines, provider permissions and each page. Advisory only, never requests reviews.",
+    comparison,
+    async (a) =>
+      reviewerSuggestions(await repository(a.repo), a.base, a.offset, a.limit),
+    {
+      base: z.string(),
+      baseSha: z.string(),
+      head: z.string(),
+      source: z.string(),
+      total: z.number(),
+      nextOffset: z.number().nullable(),
+      reviewers: z.array(z.string()),
+      skippedLines: z.array(id),
+      matches: z.array(
+        z.object({
+          path: z.string(),
+          rules: z.array(
+            z.object({
+              line: id,
+              section: z.string(),
+              owners: z.array(z.string()),
+            }),
+          ),
+        }),
+      ),
+    },
+  );
   tool(
     "branch_impact",
     "Compare committed HEAD with a local target's merge base before a PR/MR. Returns full totals, paged paths, applicable AGENTS.md and nearby test examples for this page. No fetch or working tree edits. Check both SHAs across pages.",
-    {
-      repo,
-      base: baseInput,
-      offset: z.number().int().nonnegative().default(0),
-      limit: z.number().int().min(1).max(50).default(25),
-    },
+    comparison,
     async (a) => {
       const project = await repository(a.repo);
       const impact = await branchImpact(project, a.base, a.offset, a.limit);
@@ -396,6 +430,58 @@ export function makeServer() {
       testExamples: z.array(z.string()),
       configFiles: z.array(z.string()),
       ancestorRules: z.array(z.string()),
+    },
+  );
+  tool(
+    "duplicate_check",
+    "Rank similar open issues and PRs/MRs by title on one page of each feed. Optional issue number excludes itself. Inspect nextPage and incomplete. Matches are leads only.",
+    {
+      repo,
+      title,
+      issue: id.optional(),
+      search: filter.describe(
+        "Optional phrase sent to the provider to narrow both feeds. Title matching happens locally.",
+      ),
+      page: page.page,
+      limit: id.max(30).default(15),
+    },
+    async (a) => duplicates(await forge(a.repo), a.title, a.issue, a, a.search),
+    {
+      ...items,
+      items: z.array(
+        z.object({
+          kind: z.enum(["issue", "change"]),
+          number: id,
+          title: z.string(),
+          url: z.string().optional(),
+          score: z.number().min(0).max(1),
+          shared: z.array(z.string()),
+          exact: z.boolean(),
+        }),
+      ),
+      examined: z.number(),
+      incomplete: z.boolean(),
+    },
+  );
+  tool(
+    "contribution_dashboard",
+    "Sample 15 open issues and changes per project. Default workspace scope matches upstream projects. Organization scope lists accessible GitHub org or GitLab group repositories including subgroups without a checkout. Up to two feed calls per project. Follow nextPage.",
+    {
+      provider: z.enum(["github", "gitlab"]),
+      namespace: z
+        .string()
+        .max(200)
+        .regex(/^[\w][\w.-]*(?:\/[\w][\w.-]*)*$/),
+      scope: z.enum(["workspace", "organization"]).default("workspace"),
+      page: page.page,
+      limit: id.max(5).default(3),
+    },
+    async (a) => dashboard(a),
+    {
+      provider: z.string(),
+      namespace: z.string(),
+      scope: z.string(),
+      ...items,
     },
   );
   tool(
@@ -458,10 +544,16 @@ export function makeServer() {
   );
   tool(
     "pipeline_review",
-    "Inspect an Actions run or GitLab pipeline by run ID. Return job results, links, failure reasons and available failed steps.",
+    "Inspect an Actions run or GitLab pipeline by run ID. Return job results, links, failed steps and diagnostic next checks. Inspect allowedFailure and logs before attributing a cause.",
     { repo, remote, id, ...page },
     async (a) => (await forge(a.repo, a.remote)).jobs(a.id, a),
-    { ...items, run: z.record(z.string(), z.unknown()) },
+    {
+      ...items,
+      run: z.record(z.string(), z.unknown()),
+      diagnosis: z
+        .object({ category: z.string(), next: z.string() })
+        .optional(),
+    },
   );
   tool(
     "issue_preview",

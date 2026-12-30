@@ -1,3 +1,4 @@
+import { diagnose } from "./triage.js";
 import { PublicError } from "./config.js";
 import {
   integer,
@@ -252,6 +253,14 @@ export class Forge {
           result: step.conclusion,
         })),
     }));
-    return { run: pipeline(row(run)), ...paged(jobs, page) };
+    const info = pipeline(row(run));
+    return {
+      run: info,
+      diagnosis: diagnose(info),
+      ...paged(
+        jobs.map((job) => ({ ...job, diagnosis: diagnose(job) })),
+        page,
+      ),
+    };
   }
 }

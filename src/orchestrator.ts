@@ -1,3 +1,4 @@
+import { diagnose, ownershipLabel, shortlist } from "./triage.js";
 import { baseInput, branchImpact, impactPaths } from "./impact.js";
 import { z } from "zod";
 import {
@@ -130,73 +131,6 @@ export function clientAnalyst(
 }
 
 const page = { page: 1, limit: 5 };
-function ownershipLabel(labels: string[]) {
-  return labels.find((label) =>
-    /(?:^|[:/\s])(?:team[-_ ]assigned|assigned|in[-_ ]progress|claimed|actively working)(?:$|[:/\s])/i.test(
-      label,
-    ),
-  );
-}
-function shortlist(items: Row[]) {
-  return items
-    .flatMap((issue) => {
-      const labels = z
-        .array(z.string())
-        .parse(issue.labels)
-        .map((label) => label.toLowerCase());
-      if (
-        !Array.isArray(issue.assigned) ||
-        issue.assigned.length ||
-        ownershipLabel(labels) ||
-        labels.some((label) =>
-          /\b(?:duplicate|wontfix|won't fix|blocked|invalid)\b/.test(label),
-        )
-      )
-        return [];
-      const signals: string[] = [];
-      let score = 0;
-      if (
-        labels.some((l) =>
-          /help wanted|accepting pr|community contribution/.test(l),
-        )
-      ) {
-        score += 4;
-        signals.push("Contribution requested");
-      }
-      if (
-        labels.some((l) =>
-          /regression|critical|high priority|priority: high/.test(l),
-        )
-      ) {
-        score += 3;
-        signals.push("Regression or high priority");
-      }
-      if (labels.some((l) => /good first issue|beginner/.test(l))) {
-        score += 2;
-        signals.push("Beginner friendly");
-      }
-      if (labels.some((l) => /bug/.test(l))) {
-        score++;
-        signals.push("Bug");
-      }
-      if (typeof issue.upvotes === "number" && issue.upvotes > 0) {
-        score += Math.min(3, Math.ceil(Math.log2(issue.upvotes + 1)));
-        signals.push(issue.upvotes + " upvotes");
-      }
-      return [
-        {
-          number: integer(issue.number),
-          title: issue.title,
-          url: issue.url,
-          score,
-          signals,
-        },
-      ];
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
-}
-
 const pipelinePageSize = 15;
 const runWindow = 2 * pipelinePageSize;
 async function inspectCI(forge: Forge, sha: string) {
@@ -389,6 +323,12 @@ export async function orchestrate(
               ". Confirm ownership with the maintainers before starting.",
           );
         if (overlap) blockers.push(overlap);
+        if (
+          typeof issue.title === "string" &&
+          issue.title.trim() &&
+          issue.title.length <= 200
+        )
+          suggest("duplicate_check", { title: issue.title, issue: id });
         actions.push(
           "Reproduce the reported behavior and capture it in a failing test before changing code.",
         );
@@ -451,6 +391,8 @@ export async function orchestrate(
               detail +
               ". Check the job log before diagnosing the cause.",
           );
+          const diagnosis = job && diagnose(job);
+          if (diagnosis) actions.push(diagnosis.next);
           if (!job)
             warnings.push(
               "No failing job was identified on the first page. Inspect the run and any remaining jobs.",
@@ -491,6 +433,8 @@ export async function orchestrate(
         const state = await readiness;
         if (!state) break;
         if (impact) {
+          if (impact.total)
+            suggest("reviewer_suggestions", { base: impact.base });
           if (impact.head !== state.head)
             blockers.push("HEAD changed during collection. Rerun prepare.");
           else if (!impact.total)

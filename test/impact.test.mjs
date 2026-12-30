@@ -160,3 +160,23 @@ test("prepare blocks empty changes and handles missing targets without silently 
   commit();
   assert.match((await call({ base })).content[0].text, /common ancestor/);
 });
+
+test("reviewer suggestions use target CODEOWNERS even when the feature rewrites it", async (t) => {
+  const { call, write, git, commit } = await fixture(t);
+  const base = "origin/main";
+  assert.match(
+    (await call({ base }, "reviewer_suggestions")).content[0].text,
+    /No CODEOWNERS/,
+  );
+  write("CODEOWNERS", "* @original\n/lib/ @backend");
+  const sha = commit();
+  git("update-ref", "refs/remotes/origin/main", sha);
+  write("CODEOWNERS", "* @replacement");
+  write("lib/new.py", "pass");
+  commit();
+  const result = (await call({ base }, "reviewer_suggestions"))
+    .structuredContent;
+  assert.equal(result.baseSha, sha);
+  assert.deepEqual(result.reviewers, ["@original", "@backend"]);
+  assert.equal(result.source, "CODEOWNERS");
+});
