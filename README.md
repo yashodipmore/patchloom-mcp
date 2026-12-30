@@ -34,9 +34,9 @@ Patchloom runs over stdio and waits for an MCP client. For an editor or desktop 
 
 ### VS Code and Claude Desktop
 
-[Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.2.0%252Fpatchloom-mcp-0.2.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D) · [Download the Claude Desktop bundle](https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp.mcpb) · [MIT license](LICENSE)
+[Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.3.0%252Fpatchloom-mcp-0.3.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D) · [Download the Claude Desktop bundle](https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.3.0/patchloom-mcp.mcpb) · [MIT license](LICENSE)
 
-The VS Code installer starts the pinned v0.2.0 release via `npx` with publishing disabled. Open the folder containing your checkouts in VS Code. Run **MCP: List Servers** and start **patchloom**. To use a different parent folder, edit `PATCHLOOM_WORKSPACE` in the server configuration.
+The VS Code installer starts the pinned v0.3.0 release via `npx` with publishing disabled. Open the folder containing your checkouts in VS Code. Run **MCP: List Servers** and start **patchloom**. To use a different parent folder, edit `PATCHLOOM_WORKSPACE` in the server configuration.
 
 ### Build from source
 
@@ -136,14 +136,46 @@ Pass the project-local change number. The reviewer hands the head SHA to the CI 
 
 ### Prepare a submission
 
-Readiness checks your branch, tracking state and working tree. The coordinator surfaces blockers before suggesting a preview. Edit, test and commit locally. For GitHub, you can then preview a push with Patchloom.
+> “What will my PR change against upstream/main? Which package instructions and tests should I check before I push?”
+
+Call `orchestrate` with the intended target. The scope agent compares committed changes from the merge base to HEAD. Readiness checks the working tree separately. The coordinator flags empty comparisons, target divergence and incomplete evidence. It uses the first 25 changed files to find nearby test examples and applicable `AGENTS.md` files.
 
 ```json
 {
   "repo": "langchain",
-  "mission": "prepare"
+  "mission": "prepare",
+  "base": "upstream/main"
 }
 ```
+
+For the comparison alone, call `branch_impact` in the `local` toolset.
+
+```json
+{ "repo": "langchain", "base": "upstream/main", "limit": 10 }
+```
+
+- Both calls use local remote-tracking refs. Check freshness first. Omitting `base` selects `upstream/HEAD` if upstream is configured, otherwise `origin/HEAD`. If the selected ref is missing, pass an existing branch such as `origin/main`. Patchloom never fetches during this check.
+- `ahead` and `behind` count commits unique to HEAD and the target respectively. File and line totals cover the entire comparison. Binary files have null line counts. Renames detected by Git include `previousPath`.
+- Pass `nextOffset` as `offset` until it is null. Each page (1–50 files) has its own test suggestions and rules. Restart if `head` or `baseSha` changes between pages. Read the guides, inspect the patch and run tests locally. This tool returns metadata only.
+
+### Coordinate work across a team
+
+Run `contribution_dashboard` to shortlist unassigned issues and non-draft changes across matching checkouts. Set `scope` to `organization` to include accessible repositories without a checkout.
+
+```json
+{
+  "provider": "github",
+  "namespace": "langchain-ai",
+  "scope": "organization",
+  "limit": 3
+}
+```
+
+- The default `workspace` scope groups checkouts by upstream project, falling back to origin. Organization scope lists a GitHub organization or a GitLab group including subgroups. It may return private metadata visible to your credentials. The `dashboard` toolset controls access.
+- Follow `nextPage` with the same `limit` (1–5 projects). Each project samples up to 15 open issues and 15 open changes, with up to three suggestions per feed. Check `more`, `incomplete` and feed errors. A page uses two feed calls per project plus one listing call in organization scope.
+- Before opening an issue, call `duplicate_check` with `repo` and a proposed `title`. Pass `issue` to exclude the original issue. Title comparison runs locally. Optional `search` sends a phrase to both provider feeds. Each call checks one page of open issues and changes (default 15 each, maximum 30). Inspect shared words, discussion and additional pages before concluding that work overlaps.
+- Before requesting reviews, call `reviewer_suggestions` with the same arguments as `branch_impact`. It reads the target commit’s CODEOWNERS, including both paths of detected renames. Verify rule lines, `skippedLines`, reviewer eligibility and provider requirements. It never contacts reviewers.
+- For CI, call `pipeline_review` with `repo` and run `id`. The run and individual jobs can include a `diagnosis` category and next check based on status, provider reasons and failed steps. Check `allowedFailure` and logs on the reported SHA before deciding whether a failure blocks the change. Patchloom does not download raw logs.
 
 ### Read the result
 
@@ -164,9 +196,9 @@ The default agents use Git and provider data with deterministic checks. Set `mod
 - Run the same regression test on the baseline and candidate commits. Pass `repo`, `beforeRun`, `beforeSha`, `afterRun`, `afterSha`, and the exact `job` name to `validate_regression`. Optionally specify `remote` as `origin` or `upstream`. The result compares unique named jobs in the same workflow and stage. Verify the individual test in the logs.
 - Enable `PATCHLOOM_HISTORY=true` to persist workflow and publication metadata in SQLite under `~/.local/state/patchloom` or `PATCHLOOM_HISTORY_DIR`. Call `contribution_history` with optional `project`, `limit` and `before` (the previous page’s `nextBefore`). History is scoped to the workspace. It stores timestamps, project, operation, issue or PR number, available revision and outcome. Stop the server and remove the database to clear it.
 
-**Explore the checkout** · `workspace_list`, `local_preflight`, `project_guides`, `project_patterns`
+**Explore the checkout** · `workspace_list`, `local_preflight`, `branch_impact`, `reviewer_suggestions`, `project_guides`, `project_patterns`
 
-**Find and review work** · `issue_search`, `issue_get`, `change_search`, `change_review`, `discussion`
+**Find and review work** · `contribution_dashboard`, `duplicate_check`, `issue_search`, `issue_get`, `change_search`, `change_review`, `discussion`
 
 **Inspect CI** · `pipeline_list`, `pipeline_review`
 
@@ -241,7 +273,7 @@ For example, call `github_branch_preview` with `{"project":"octocat/example","br
 
 ## Access and transports
 
-By default Patchloom exposes all 34 tools. Set `PATCHLOOM_TOOLSETS` to a comma-separated subset of `local,workflows,issues,ci,account,contributions,repositories,maintenance,deletion,history,validation`. Set `PATCHLOOM_TOOLS` for an exact allowlist within those groups. For example, `PATCHLOOM_TOOLS=workspace_list,local_preflight` exposes two local checks. Workflows include their own local and provider reads. See the [full tool mapping](src/access.ts).
+By default Patchloom exposes all 38 tools. Set `PATCHLOOM_TOOLSETS` to a comma-separated subset of `local,workflows,issues,dashboard,ci,account,contributions,repositories,maintenance,deletion,history,validation`. Set `PATCHLOOM_TOOLS` for an exact allowlist within those groups. For example, `PATCHLOOM_TOOLS=workspace_list,local_preflight` exposes two local checks. Workflows include their own local and provider reads. See the [full tool mapping](src/access.ts).
 
 To permit a specific write, enable writes and include both its preview and `publish` in the tool allowlist. Restart after changing configuration. The server checks tool names at startup and rejects unknown entries.
 

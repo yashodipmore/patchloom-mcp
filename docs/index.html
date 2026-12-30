@@ -102,7 +102,7 @@
             >
           </div>
           <div class="badges" aria-label="Package and project links">
-            <a href="https://www.npmjs.com/package/patchloom-mcp">npm <strong>v0.2.0</strong></a>
+            <a href="https://www.npmjs.com/package/patchloom-mcp">npm <strong>v0.3.0</strong></a>
             <a href="https://github.com/yashodipmore/patchloom-mcp/releases/latest">GitHub release</a>
             <a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.yashodipmore%2Fpatchloom-mcp/versions/latest">MCP Registry</a>
             <a href="https://github.com/yashodipmore/patchloom-mcp/blob/main/LICENSE">MIT license</a>
@@ -122,7 +122,7 @@
             ><svg><use href="#flow" /></svg><strong>4</strong> Workflows</a
           >
           <a href="#tools"
-            ><svg><use href="#box" /></svg><strong>34</strong> MCP tools</a
+            ><svg><use href="#box" /></svg><strong>38</strong> MCP tools</a
           >
           <a href="#prompts"
             ><svg><use href="#terminal" /></svg><strong>5</strong> Built-in prompts</a
@@ -136,9 +136,9 @@
           <h2>Patchloom is on npm</h2>
           <p class="lead">
             Run Patchloom with <code>npx -y patchloom-mcp</code> from your Git workspace.
-            Version 0.2.0 can ask your editor’s model for a patch and regression test using the code
-            you select. Compare CI jobs across commits and keep a local history of contributions.
-            Choose which tools your client can use.
+            Version 0.3.0 compares your branch with its target, finds relevant tests and suggests
+            reviewers from CODEOWNERS. Check for duplicate work, explore open issues across an
+            organization and see what to investigate when a CI job fails.
           </p>
           <a class="text-link" href="#setup">Set up Patchloom <svg><use href="#down" /></svg></a>
         </div>
@@ -309,6 +309,10 @@
               <dd>List or read tracked contribution guides, templates, and nested agent rules.</dd>
               <dt>project_patterns</dt>
               <dd>Find build configs, tests, and workflows, optionally scoped to a directory.</dd>
+              <dt>branch_impact</dt>
+              <dd>Compare committed changes with the target and locate relevant tests and rules.</dd>
+              <dt>reviewer_suggestions</dt>
+              <dd>Find reviewers using the target branch’s CODEOWNERS file.</dd>
               <dt>local_preflight</dt>
               <dd>Read changed paths, tracking status, and recent commit subjects.</dd>
             </dl>
@@ -316,6 +320,10 @@
           <details>
             <summary>Issues and code review</summary>
             <dl>
+              <dt>contribution_dashboard</dt>
+              <dd>Find open issues and changes across a workspace, organization or group.</dd>
+              <dt>duplicate_check</dt>
+              <dd>Compare a proposed title with open issues and changes.</dd>
               <dt>issue_search</dt>
               <dd>Find open issues by phrase or label.</dd>
               <dt>issue_get</dt>
@@ -334,7 +342,7 @@
               <dt>pipeline_list</dt>
               <dd>List GitHub Actions runs or GitLab pipelines by revision or remote.</dd>
               <dt>pipeline_review</dt>
-              <dd>Inspect jobs, failed steps, failure reasons, and links to full logs.</dd>
+              <dd>Inspect failed steps, provider reasons, diagnostic suggestions and job links.</dd>
             </dl>
           </details>
           <details>
@@ -421,8 +429,8 @@
             client.
           </p>
           <p class="lead">
-            <a href="https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.2.0%252Fpatchloom-mcp-0.2.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D">Install in VS Code</a> ·
-            <a href="https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp.mcpb">Download the Claude Desktop bundle</a> ·
+            <a href="https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.3.0%252Fpatchloom-mcp-0.3.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D">Install in VS Code</a> ·
+            <a href="https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.3.0/patchloom-mcp.mcpb">Download the Claude Desktop bundle</a> ·
             <a href="https://github.com/yashodipmore/patchloom-mcp#quickstart">Cursor and Windsurf setup</a>
           </p>
           <div class="setup-grid">

@@ -18,7 +18,7 @@ flowchart TD
 
 ## Agent coordination
 
-The read-only `orchestrate` tool runs one mission per call. Policy checks start alongside the mission work. In review mode, the test agent waits for changed paths and ranks local examples by exact path, module name and shared directories. Other missions start test discovery immediately. The server shares a bounded index of tracked file metadata by checkout and commit. Working tree checks always run against live Git state.
+The read-only `orchestrate` tool runs one mission per call. Preparation starts branch comparison and readiness together. Policy and test discovery use the first page of committed paths, including both sides of renames. Other missions start policy checks alongside the mission work. In review mode, the test agent waits for changed paths and ranks local examples by exact path, module name and shared directories. Discovery and planning start test discovery immediately. The server shares a bounded index of tracked file metadata by checkout and commit. Working tree checks always run against live Git state.
 
 ```mermaid
 flowchart TD
@@ -33,12 +33,16 @@ flowchart TD
   Review --> Notes
   Review -->|Head SHA| CI[Inspect CI]
   Select -->|prepare| Ready[Branch readiness]
+  Select -->|prepare| Scope[Committed changes]
+  Scope -->|Changed paths| Local
   Local & Triage & Overlap & Notes & CI & Ready --> Reports[Specialist reports]
   Reports -->|Optional| Model[Client sampling per role]
   Reports --> Decide[Coordinator]
   Model --> Decide
   Decide --> Next[Recommendation and tool handoffs]
 ```
+
+`branch_impact` resolves an exact remote-tracking ref and HEAD, then uses immutable commit IDs for [three-dot comparison](https://docs.github.com/en/pull-requests/reference/branches) and divergence counts. Missing or ambiguous merge bases stop the comparison. [Git’s NUL-delimited numstat format](https://git-scm.com/docs/git-diff) preserves tabs and newlines in paths. Rename detection limits exhaustive matching to 200 candidates. Binary files contribute to file totals only. No patch bodies are returned. Local refs can lag the provider.
 
 Discovery examines the first 15 matching open issues. Assigned issues and labels indicating duplicates, blocked, claimed, invalid or declined work are excluded. Help requests add four points, regression or priority signals three, beginner labels two and bug labels one. Upvotes add up to three more using the ceiling of log base two of votes plus one. Ties retain provider order. Only the leading issue gets an overlap search. A reference is a lead to investigate.
 
@@ -54,6 +58,14 @@ The coordinator prioritizes observed blockers, failed evidence collection and wa
 2. Read tracked contribution guides, nested agent rules, ownership and templates from HEAD. Use labels and issue discussion to check scope and existing work. Fetch a page at a time.
 3. The client edits and tests locally. Preflight reports branch state and changed paths. A review brings together versioned diffs, discussion and linked CI. The client cites changed lines and separates observed failures from hypotheses.
 4. Prepare a concrete issue, draft PR/MR, comment or review. Display the final target and payload. Once the user authorizes publication, the client confirms a short-lived server-side preview. Check the source commit again before publishing a change or review. A failed write may have reached the provider. Inspect it before preparing another preview.
+
+## Team triage
+
+The dashboard uses [GitHub organization repositories](https://docs.github.com/en/rest/repos/repos#list-organization-repositories) or [GitLab group projects](https://docs.gitlab.com/api/groups/#list-projects) in organization scope. Workspace scope deduplicates matching remote projects. Projects are processed sequentially, with the two feeds for each fetched concurrently. A feed error stays local to its project. Issue scoring is shared with discovery.
+
+Duplicate detection compares sets of normalized title words after removing common English terms. Exact title matches rank first. Other candidates need at least two shared words and a Jaccard similarity of 0.4 or higher. This heuristic can miss paraphrases, short titles and work outside the selected pages. The issue-reference check remains separate.
+
+Reviewer suggestions use case-sensitive gitignore-style matching and [GitHub file precedence](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) or [GitLab section precedence](https://docs.gitlab.com/user/project/codeowners/reference/). The last matching rule wins per section. Common path patterns, named users, teams and GitLab section defaults are supported. Email owners, escaped paths, bracket patterns and exclusions can be skipped. Check reported lines against the original file. The reader accepts regular files up to 1 MiB and 5,000 lines. These local suggestions cannot establish required approvals.
 
 ## GitHub account operations
 

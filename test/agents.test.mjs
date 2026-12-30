@@ -266,7 +266,11 @@ test("stdio specialists request separate samples only on opt-in and tolerate a d
   const plain = await call(false);
   assert.match(plain.structuredContent.recommendation, /origin\/HEAD/);
   assert.equal(requests.length, 0);
-  assert.equal(plain.structuredContent.reports.length, 3);
+  assert.equal(plain.structuredContent.reports.length, 4);
+  assert.match(
+    plain.structuredContent.reports.find((r) => r.role === "scope").error,
+    /Cannot resolve/,
+  );
   const response = await call(true);
   assert.equal(requests.length, 3);
   assert.equal(new Set(requests.map((r) => r.systemPrompt)).size, 3);

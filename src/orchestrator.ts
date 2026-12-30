@@ -1,3 +1,5 @@
+import { diagnose, ownershipLabel, shortlist } from "./triage.js";
+import { baseInput, branchImpact, impactPaths } from "./impact.js";
 import { z } from "zod";
 import {
   CLIENT_CAPABILITIES_META_KEY,
@@ -21,6 +23,7 @@ import {
 
 export const missionInput = {
   repo: z.string().regex(repoName),
+  base: baseInput,
   mission: z.enum(["discover", "plan", "review", "prepare"]),
   id: z
     .number()
@@ -68,6 +71,8 @@ const roles = {
   reviewer:
     "Trace concrete regressions from these patches. Cite changed paths and distinguish missing coverage from verified defects.",
   ci: "Explain the observed failing jobs for this exact revision. Distinguish failures, cancellations and missing evidence.",
+  scope:
+    "Summarize committed changes from the merge base, including divergence, binary files and omitted pages. Do not infer behavior or test outcomes from file names.",
   readiness:
     "Inspect branch, tracking and changed paths. Identify what must be checked before drafting a PR.",
 };
@@ -126,73 +131,6 @@ export function clientAnalyst(
 }
 
 const page = { page: 1, limit: 5 };
-function ownershipLabel(labels: string[]) {
-  return labels.find((label) =>
-    /(?:^|[:/\s])(?:team[-_ ]assigned|assigned|in[-_ ]progress|claimed|actively working)(?:$|[:/\s])/i.test(
-      label,
-    ),
-  );
-}
-function shortlist(items: Row[]) {
-  return items
-    .flatMap((issue) => {
-      const labels = z
-        .array(z.string())
-        .parse(issue.labels)
-        .map((label) => label.toLowerCase());
-      if (
-        !Array.isArray(issue.assigned) ||
-        issue.assigned.length ||
-        ownershipLabel(labels) ||
-        labels.some((label) =>
-          /\b(?:duplicate|wontfix|won't fix|blocked|invalid)\b/.test(label),
-        )
-      )
-        return [];
-      const signals: string[] = [];
-      let score = 0;
-      if (
-        labels.some((l) =>
-          /help wanted|accepting pr|community contribution/.test(l),
-        )
-      ) {
-        score += 4;
-        signals.push("Contribution requested");
-      }
-      if (
-        labels.some((l) =>
-          /regression|critical|high priority|priority: high/.test(l),
-        )
-      ) {
-        score += 3;
-        signals.push("Regression or high priority");
-      }
-      if (labels.some((l) => /good first issue|beginner/.test(l))) {
-        score += 2;
-        signals.push("Beginner friendly");
-      }
-      if (labels.some((l) => /bug/.test(l))) {
-        score++;
-        signals.push("Bug");
-      }
-      if (typeof issue.upvotes === "number" && issue.upvotes > 0) {
-        score += Math.min(3, Math.ceil(Math.log2(issue.upvotes + 1)));
-        signals.push(issue.upvotes + " upvotes");
-      }
-      return [
-        {
-          number: integer(issue.number),
-          title: issue.title,
-          url: issue.url,
-          score,
-          signals,
-        },
-      ];
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
-}
-
 const pipelinePageSize = 15;
 const runWindow = 2 * pipelinePageSize;
 async function inspectCI(forge: Forge, sha: string) {
@@ -240,6 +178,8 @@ export async function orchestrate(
     throw new PublicError(
       "Supply id only for plan (issue) and review (PR/MR). Both require it.",
     );
+  if (task.base && mission !== "prepare")
+    throw new PublicError("Only prepare accepts a comparison base.");
   if (label && mission !== "discover")
     throw new PublicError("Only discover accepts a label.");
   const project = local ?? (await repository(repo));
@@ -310,6 +250,15 @@ export async function orchestrate(
         page: discussion?.nextPage ?? 1,
       });
   }
+  const readiness =
+    mission === "prepare"
+      ? run("readiness", () => preflight(project))
+      : undefined;
+  const impact =
+    mission === "prepare"
+      ? await run("scope", () => branchImpact(project, task.base))
+      : undefined;
+  const changed = impact ? impactPaths(impact) : [];
   async function investigate() {
     switch (mission) {
       case "discover": {
@@ -374,6 +323,12 @@ export async function orchestrate(
               ". Confirm ownership with the maintainers before starting.",
           );
         if (overlap) blockers.push(overlap);
+        if (
+          typeof issue.title === "string" &&
+          issue.title.trim() &&
+          issue.title.length <= 200
+        )
+          suggest("duplicate_check", { title: issue.title, issue: id });
         actions.push(
           "Reproduce the reported behavior and capture it in a failing test before changing code.",
         );
@@ -436,6 +391,8 @@ export async function orchestrate(
               detail +
               ". Check the job log before diagnosing the cause.",
           );
+          const diagnosis = job && diagnose(job);
+          if (diagnosis) actions.push(diagnosis.next);
           if (!job)
             warnings.push(
               "No failing job was identified on the first page. Inspect the run and any remaining jobs.",
@@ -473,8 +430,39 @@ export async function orchestrate(
         return tests;
       }
       case "prepare": {
-        const state = await run("readiness", () => preflight(project));
+        const state = await readiness;
         if (!state) break;
+        if (impact) {
+          if (impact.total)
+            suggest("reviewer_suggestions", { base: impact.base });
+          if (impact.head !== state.head)
+            blockers.push("HEAD changed during collection. Rerun prepare.");
+          else if (!impact.total)
+            blockers.push(
+              "No committed changes since the merge base with " +
+                impact.base +
+                ". Check the target and commit your changes before opening a PR/MR.",
+            );
+          if (impact.behind)
+            warnings.push(
+              "The local target has " +
+                impact.behind +
+                " commits absent from HEAD. Verify integration against the current target.",
+            );
+          if (impact.nextOffset !== null) {
+            warnings.push(
+              "Only the first " +
+                impact.files.length +
+                " of " +
+                impact.total +
+                " paths informed test and rule discovery. Inspect remaining branch_impact pages.",
+            );
+            suggest("branch_impact", {
+              base: impact.base,
+              offset: impact.nextOffset,
+            });
+          }
+        }
         if (state.onDefaultBranch || project.branch === "(detached)")
           blockers.push(
             "Switch to a feature branch before preparing the change.",
@@ -497,12 +485,23 @@ export async function orchestrate(
     }
   }
   const [policy, localTests, reviewTests] = await Promise.all([
-    run("policy", () => contributionRules(project, directory)),
-    mission === "review" ? undefined : testReport(),
+    run("policy", () => contributionRules(project, directory, changed)),
+    mission === "review" ? undefined : testReport(changed),
     investigate(),
   ]);
   const tests = reviewTests ?? localTests;
+  if (
+    impact &&
+    [policy, tests].some((report) => report && report.sha !== impact.head)
+  )
+    blockers.push(
+      "Local HEAD changed between comparison and project checks. Rerun prepare.",
+    );
   if (policy) {
+    if (policy.remaining.length)
+      warnings.push(
+        "Additional applicable rules remain unread. Check the policy report and open them with project_guides.",
+      );
     if (!policy.sources.length)
       warnings.push(
         "No matching local contribution rules found. Check the upstream project.",
