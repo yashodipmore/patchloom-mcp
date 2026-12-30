@@ -2,9 +2,13 @@
   <img src="assets/patchloom.svg" width="100%" alt="Patchloom MCP for GitHub and GitLab">
 </p>
 
-[![CI](https://github.com/yashodipmore/patchloom-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/yashodipmore/patchloom-mcp/actions/workflows/ci.yml)
-![Node.js 22.13 or newer](https://img.shields.io/badge/Node.js-22.13%2B-417E38)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+[![npm version](https://img.shields.io/npm/v/patchloom-mcp?color=CB3837&logo=npm&logoColor=white&label=npm&style=flat-square)](https://www.npmjs.com/package/patchloom-mcp)
+[![GitHub release](https://img.shields.io/github/v/release/yashodipmore/patchloom-mcp?color=7048B6&logo=github&label=release&style=flat-square)](https://github.com/yashodipmore/patchloom-mcp/releases/latest)
+[![MCP Registry](https://img.shields.io/badge/MCP-Registry-5B42C9?logo=modelcontextprotocol&logoColor=white&style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.yashodipmore%2Fpatchloom-mcp/versions/latest)
+[![MIT license](https://img.shields.io/github/license/yashodipmore/patchloom-mcp?color=D97706&style=flat-square)](LICENSE)
+[![CI status](https://img.shields.io/github/actions/workflow/status/yashodipmore/patchloom-mcp/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/yashodipmore/patchloom-mcp/actions/workflows/ci.yml)
+[![Node.js 22.13 or newer](https://img.shields.io/badge/Node.js-22.13%2B-417E38?logo=nodedotjs&logoColor=white&style=flat-square)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white&style=flat-square)](https://www.typescriptlang.org/)
 
 # Patchloom MCP
 
@@ -18,15 +22,28 @@ Call `orchestrate` with a repository and a mission. The coordinator runs indepen
 
 ## Quickstart
 
-[Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.2.0%252Fpatchloom-mcp-0.2.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D) · [Download the Claude Desktop bundle](https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp.mcpb) · [MIT license](LICENSE)
+### Run from npm
 
-The VS Code installer starts the pinned v0.2.0 release via `npx` with publishing disabled. Open the folder containing your checkouts in VS Code. Run **MCP: List Servers** and start **patchloom**. To use a different parent folder, edit `PATCHLOOM_WORKSPACE` in the server configuration. For a source checkout, follow the steps below.
-
-You’ll need Node.js 22.13 or newer, npm, Git with `--no-lazy-fetch` support, and an MCP client. From the directory containing your trusted GitHub or GitLab checkouts, run the following commands.
+Open the folder containing your Git checkouts and run [Patchloom MCP from npm](https://www.npmjs.com/package/patchloom-mcp) with Node.js 22.13 or newer and Git installed.
 
 ```sh
-git clone https://github.com/\
-yashodipmore/patchloom-mcp.git
+npx -y patchloom-mcp
+```
+
+Patchloom runs over stdio and waits for an MCP client. For an editor or desktop client, set the command to `npx` and the arguments to `["-y", "patchloom-mcp"]`. Set `PATCHLOOM_WORKSPACE` to the absolute path of your checkout folder. Call `workspace_list` to verify the connection.
+
+### VS Code and Claude Desktop
+
+[Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.2.0%252Fpatchloom-mcp-0.2.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D) · [Download the Claude Desktop bundle](https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp.mcpb) · [MIT license](LICENSE)
+
+The VS Code installer starts the pinned v0.2.0 release via `npx` with publishing disabled. Open the folder containing your checkouts in VS Code. Run **MCP: List Servers** and start **patchloom**. To use a different parent folder, edit `PATCHLOOM_WORKSPACE` in the server configuration.
+
+### Build from source
+
+From the folder containing your trusted GitHub or GitLab checkouts, run the following commands. Use Git with `--no-lazy-fetch` support.
+
+```sh
+git clone https://github.com/yashodipmore/patchloom-mcp.git
 cd patchloom-mcp
 npm ci
 npm run build
@@ -61,7 +78,7 @@ In Claude Desktop, open the downloaded MCP bundle and select the folder containi
   "mcpServers": {
     "patchloom": {
       "command": "npx",
-      "args": ["-y", "https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp-0.2.0.tgz"],
+      "args": ["-y", "patchloom-mcp"],
       "env": { "PATCHLOOM_WORKSPACE": "/absolute/path/to/OSS" }
     }
   }
