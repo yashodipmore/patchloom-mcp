@@ -1,3 +1,4 @@
+import { baseInput, branchImpact, impactPaths } from "./impact.js";
 import { z } from "zod";
 import {
   CLIENT_CAPABILITIES_META_KEY,
@@ -21,6 +22,7 @@ import {
 
 export const missionInput = {
   repo: z.string().regex(repoName),
+  base: baseInput,
   mission: z.enum(["discover", "plan", "review", "prepare"]),
   id: z
     .number()
@@ -68,6 +70,8 @@ const roles = {
   reviewer:
     "Trace concrete regressions from these patches. Cite changed paths and distinguish missing coverage from verified defects.",
   ci: "Explain the observed failing jobs for this exact revision. Distinguish failures, cancellations and missing evidence.",
+  scope:
+    "Summarize committed changes from the merge base, including divergence, binary files and omitted pages. Do not infer behavior or test outcomes from file names.",
   readiness:
     "Inspect branch, tracking and changed paths. Identify what must be checked before drafting a PR.",
 };
@@ -240,6 +244,8 @@ export async function orchestrate(
     throw new PublicError(
       "Supply id only for plan (issue) and review (PR/MR). Both require it.",
     );
+  if (task.base && mission !== "prepare")
+    throw new PublicError("Only prepare accepts a comparison base.");
   if (label && mission !== "discover")
     throw new PublicError("Only discover accepts a label.");
   const project = local ?? (await repository(repo));
@@ -310,6 +316,15 @@ export async function orchestrate(
         page: discussion?.nextPage ?? 1,
       });
   }
+  const readiness =
+    mission === "prepare"
+      ? run("readiness", () => preflight(project))
+      : undefined;
+  const impact =
+    mission === "prepare"
+      ? await run("scope", () => branchImpact(project, task.base))
+      : undefined;
+  const changed = impact ? impactPaths(impact) : [];
   async function investigate() {
     switch (mission) {
       case "discover": {
@@ -473,8 +488,37 @@ export async function orchestrate(
         return tests;
       }
       case "prepare": {
-        const state = await run("readiness", () => preflight(project));
+        const state = await readiness;
         if (!state) break;
+        if (impact) {
+          if (impact.head !== state.head)
+            blockers.push("HEAD changed during collection. Rerun prepare.");
+          else if (!impact.total)
+            blockers.push(
+              "No committed changes since the merge base with " +
+                impact.base +
+                ". Check the target and commit your changes before opening a PR/MR.",
+            );
+          if (impact.behind)
+            warnings.push(
+              "The local target has " +
+                impact.behind +
+                " commits absent from HEAD. Verify integration against the current target.",
+            );
+          if (impact.nextOffset !== null) {
+            warnings.push(
+              "Only the first " +
+                impact.files.length +
+                " of " +
+                impact.total +
+                " paths informed test and rule discovery. Inspect remaining branch_impact pages.",
+            );
+            suggest("branch_impact", {
+              base: impact.base,
+              offset: impact.nextOffset,
+            });
+          }
+        }
         if (state.onDefaultBranch || project.branch === "(detached)")
           blockers.push(
             "Switch to a feature branch before preparing the change.",
@@ -497,12 +541,23 @@ export async function orchestrate(
     }
   }
   const [policy, localTests, reviewTests] = await Promise.all([
-    run("policy", () => contributionRules(project, directory)),
-    mission === "review" ? undefined : testReport(),
+    run("policy", () => contributionRules(project, directory, changed)),
+    mission === "review" ? undefined : testReport(changed),
     investigate(),
   ]);
   const tests = reviewTests ?? localTests;
+  if (
+    impact &&
+    [policy, tests].some((report) => report && report.sha !== impact.head)
+  )
+    blockers.push(
+      "Local HEAD changed between comparison and project checks. Rerun prepare.",
+    );
   if (policy) {
+    if (policy.remaining.length)
+      warnings.push(
+        "Additional applicable rules remain unread. Check the policy report and open them with project_guides.",
+      );
     if (!policy.sources.length)
       warnings.push(
         "No matching local contribution rules found. Check the upstream project.",

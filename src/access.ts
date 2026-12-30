@@ -3,6 +3,7 @@ const groups: Record<string, string[]> = {
   local: [
     "workspace_list",
     "local_preflight",
+    "branch_impact",
     "project_patterns",
     "project_guides",
   ],

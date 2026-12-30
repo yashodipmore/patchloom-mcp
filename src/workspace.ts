@@ -35,7 +35,7 @@ export function parseRemote(url: string): Remote {
   return { provider, project };
 }
 
-async function git(name: string, ...args: string[]) {
+export async function git(name: string, ...args: string[]) {
   try {
     const { stdout } = await promisify(execFile)(
       "git",
@@ -127,7 +127,7 @@ async function indexTree(repo: Repo, sha: string) {
   const tree = await git(repo.name, "ls-tree", "-rz", "-l", sha);
   const paths: string[] = [];
   const files = tree.split("\0").flatMap((line) => {
-    const match = /^100(?:644|755) blob ([0-9a-f]+)\s+(\d+)\t(.+)$/.exec(line);
+    const match = /^100(?:644|755) blob ([0-9a-f]+)\s+(\d+)\t(.+)$/s.exec(line);
     if (!match) return [];
     paths.push(match[3]!);
     if (!guide.test(match[3]!)) return [];
@@ -193,16 +193,26 @@ function policyExcerpts(lines: string[]) {
   return { excerpts: [...excerpts, ...remaining].slice(0, 8), matchingLines };
 }
 
-export async function contributionRules(repo: Repo, directory: string) {
+function applies(path: string, prefix: string, changed: string[]) {
+  if (path !== "AGENTS.md" && !path.endsWith("/AGENTS.md")) return false;
+  const parent = path.slice(0, -"AGENTS.md".length);
+  return (
+    prefix.startsWith(parent) || changed.some((file) => file.startsWith(parent))
+  );
+}
+
+export async function contributionRules(
+  repo: Repo,
+  directory: string,
+  changed: string[] = [],
+) {
   const { sha, files } = await guideIndex(repo);
   const prefix = directory ? directory.replace(/\/$/, "") + "/" : "";
   const relevant = files.filter(
     ({ path }) =>
       /^(?:(?:docs|\.github)\/)?contributing(?:\.(?:md|rst|txt))?$/i.test(
         path,
-      ) ||
-      (path.endsWith("AGENTS.md") &&
-        prefix.startsWith(path.slice(0, -"AGENTS.md".length))),
+      ) || applies(path, prefix, changed),
   );
   const selected = relevant.slice(0, 5);
   const sources = await Promise.all(
@@ -304,7 +314,7 @@ export async function patterns(
   const prefix = directory ? directory.replace(/\/$/, "") + "/" : "";
   const { sha, paths: files } = await guideIndex(repo);
   const scoped = files.filter((file) => file.startsWith(prefix));
-  if (!scoped.length)
+  if (!scoped.length && (prefix || !changed.length))
     throw new PublicError("No tracked files in that directory at HEAD.");
   const configs = scoped.filter((file) =>
     /(?:^|\/)(?:package\.json|pyproject\.toml|Makefile|Cargo\.toml|go\.mod|\.pre-commit-config\.yaml|tsconfig\.json|pom\.xml|BUILD(?:\.bazel)?|Justfile|(?:eslint|vitest|jest|prettier)\.config\.\w+|\.editorconfig|tox\.ini|pytest\.ini)$/.test(
@@ -320,12 +330,7 @@ export async function patterns(
   const workflows = files.filter((file) =>
     /^(?:\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml)$/.test(file),
   );
-  const rules = files.filter(
-    (file) =>
-      file === "AGENTS.md" ||
-      (file.endsWith("/AGENTS.md") &&
-        prefix.startsWith(file.slice(0, -"AGENTS.md".length))),
-  );
+  const rules = files.filter((file) => applies(file, prefix, changed));
   return {
     sha,
     directory,

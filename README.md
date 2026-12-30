@@ -136,14 +136,27 @@ Pass the project-local change number. The reviewer hands the head SHA to the CI 
 
 ### Prepare a submission
 
-Readiness checks your branch, tracking state and working tree. The coordinator surfaces blockers before suggesting a preview. Edit, test and commit locally. For GitHub, you can then preview a push with Patchloom.
+> “What will my PR change against upstream/main? Which package instructions and tests should I check before I push?”
+
+In a [source build](#build-from-source), call `orchestrate` with the intended target. The scope agent compares committed changes from the merge base to HEAD. Readiness checks the working tree separately. The coordinator flags empty comparisons, target divergence and incomplete evidence. It uses the first 25 changed files to find nearby test examples and applicable `AGENTS.md` files.
 
 ```json
 {
   "repo": "langchain",
-  "mission": "prepare"
+  "mission": "prepare",
+  "base": "upstream/main"
 }
 ```
+
+For the comparison alone, call `branch_impact` in the `local` toolset.
+
+```json
+{ "repo": "langchain", "base": "upstream/main", "limit": 10 }
+```
+
+- Both calls use local remote-tracking refs. Check freshness first. Omitting `base` selects `upstream/HEAD` if upstream is configured, otherwise `origin/HEAD`. If the selected ref is missing, pass an existing branch such as `origin/main`. Patchloom never fetches during this check.
+- `ahead` and `behind` count commits unique to HEAD and the target respectively. File and line totals cover the entire comparison. Binary files have null line counts. Renames detected by Git include `previousPath`.
+- Pass `nextOffset` as `offset` until it is null. Each page (1–50 files) has its own test suggestions and rules. Restart if `head` or `baseSha` changes between pages. Read the guides, inspect the patch and run tests locally. This tool returns metadata only.
 
 ### Read the result
 
@@ -164,7 +177,7 @@ The default agents use Git and provider data with deterministic checks. Set `mod
 - Run the same regression test on the baseline and candidate commits. Pass `repo`, `beforeRun`, `beforeSha`, `afterRun`, `afterSha`, and the exact `job` name to `validate_regression`. Optionally specify `remote` as `origin` or `upstream`. The result compares unique named jobs in the same workflow and stage. Verify the individual test in the logs.
 - Enable `PATCHLOOM_HISTORY=true` to persist workflow and publication metadata in SQLite under `~/.local/state/patchloom` or `PATCHLOOM_HISTORY_DIR`. Call `contribution_history` with optional `project`, `limit` and `before` (the previous page’s `nextBefore`). History is scoped to the workspace. It stores timestamps, project, operation, issue or PR number, available revision and outcome. Stop the server and remove the database to clear it.
 
-**Explore the checkout** · `workspace_list`, `local_preflight`, `project_guides`, `project_patterns`
+**Explore the checkout** · `workspace_list`, `local_preflight`, `branch_impact`, `project_guides`, `project_patterns`
 
 **Find and review work** · `issue_search`, `issue_get`, `change_search`, `change_review`, `discussion`
 
@@ -241,7 +254,7 @@ For example, call `github_branch_preview` with `{"project":"octocat/example","br
 
 ## Access and transports
 
-By default Patchloom exposes all 34 tools. Set `PATCHLOOM_TOOLSETS` to a comma-separated subset of `local,workflows,issues,ci,account,contributions,repositories,maintenance,deletion,history,validation`. Set `PATCHLOOM_TOOLS` for an exact allowlist within those groups. For example, `PATCHLOOM_TOOLS=workspace_list,local_preflight` exposes two local checks. Workflows include their own local and provider reads. See the [full tool mapping](src/access.ts).
+By default Patchloom exposes all 35 tools. Set `PATCHLOOM_TOOLSETS` to a comma-separated subset of `local,workflows,issues,ci,account,contributions,repositories,maintenance,deletion,history,validation`. Set `PATCHLOOM_TOOLS` for an exact allowlist within those groups. For example, `PATCHLOOM_TOOLS=workspace_list,local_preflight` exposes two local checks. Workflows include their own local and provider reads. See the [full tool mapping](src/access.ts).
 
 To permit a specific write, enable writes and include both its preview and `publish` in the tool allowlist. Restart after changing configuration. The server checks tool names at startup and rejects unknown entries.
 

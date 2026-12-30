@@ -1,3 +1,9 @@
+import {
+  baseInput,
+  branchImpact,
+  impactOutput,
+  impactPaths,
+} from "./impact.js";
 import { history, recordEvent } from "./history.js";
 import { validateRegression } from "./regression.js";
 import {
@@ -76,6 +82,7 @@ export function makeServer() {
             "project_guides",
             "project_patterns",
             "local_preflight",
+            "branch_impact",
           ].includes(name),
         },
       },
@@ -346,6 +353,37 @@ export function makeServer() {
       head: z.string(),
       changes: z.array(z.string()),
       total: z.number(),
+    },
+  );
+  tool(
+    "branch_impact",
+    "Compare committed HEAD with a local target's merge base before a PR/MR. Returns full totals, paged paths, applicable AGENTS.md and nearby test examples for this page. No fetch or working tree edits. Check both SHAs across pages.",
+    {
+      repo,
+      base: baseInput,
+      offset: z.number().int().nonnegative().default(0),
+      limit: z.number().int().min(1).max(50).default(25),
+    },
+    async (a) => {
+      const project = await repository(a.repo);
+      const impact = await branchImpact(project, a.base, a.offset, a.limit);
+      if (!impact.files.length)
+        return { ...impact, ancestorRules: [], testExamples: [] };
+      const { sha, ancestorRules, testExamples } = await patterns(
+        project,
+        "",
+        impactPaths(impact),
+      );
+      if (sha !== impact.head)
+        throw new PublicError(
+          "HEAD changed during collection. Retry the comparison.",
+        );
+      return { ...impact, ancestorRules, testExamples };
+    },
+    {
+      ...impactOutput,
+      ancestorRules: z.array(z.string()),
+      testExamples: z.array(z.string()),
     },
   );
   tool(

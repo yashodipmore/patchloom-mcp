@@ -18,7 +18,7 @@ flowchart TD
 
 ## Agent coordination
 
-The read-only `orchestrate` tool runs one mission per call. Policy checks start alongside the mission work. In review mode, the test agent waits for changed paths and ranks local examples by exact path, module name and shared directories. Other missions start test discovery immediately. The server shares a bounded index of tracked file metadata by checkout and commit. Working tree checks always run against live Git state.
+The read-only `orchestrate` tool runs one mission per call. Preparation starts branch comparison and readiness together. Policy and test discovery use the first page of committed paths, including both sides of renames. Other missions start policy checks alongside the mission work. In review mode, the test agent waits for changed paths and ranks local examples by exact path, module name and shared directories. Discovery and planning start test discovery immediately. The server shares a bounded index of tracked file metadata by checkout and commit. Working tree checks always run against live Git state.
 
 ```mermaid
 flowchart TD
@@ -33,12 +33,16 @@ flowchart TD
   Review --> Notes
   Review -->|Head SHA| CI[Inspect CI]
   Select -->|prepare| Ready[Branch readiness]
+  Select -->|prepare| Scope[Committed changes]
+  Scope -->|Changed paths| Local
   Local & Triage & Overlap & Notes & CI & Ready --> Reports[Specialist reports]
   Reports -->|Optional| Model[Client sampling per role]
   Reports --> Decide[Coordinator]
   Model --> Decide
   Decide --> Next[Recommendation and tool handoffs]
 ```
+
+`branch_impact` resolves an exact remote-tracking ref and HEAD, then uses immutable commit IDs for [three-dot comparison](https://docs.github.com/en/pull-requests/reference/branches) and divergence counts. Missing or ambiguous merge bases stop the comparison. [Git’s NUL-delimited numstat format](https://git-scm.com/docs/git-diff) preserves tabs and newlines in paths. Rename detection limits exhaustive matching to 200 candidates. Binary files contribute to file totals only. No patch bodies are returned. Local refs can lag the provider.
 
 Discovery examines the first 15 matching open issues. Assigned issues and labels indicating duplicates, blocked, claimed, invalid or declined work are excluded. Help requests add four points, regression or priority signals three, beginner labels two and bug labels one. Upvotes add up to three more using the ceiling of log base two of votes plus one. Ties retain provider order. Only the leading issue gets an overlap search. A reference is a lead to investigate.
 
