@@ -34,9 +34,9 @@ Patchloom runs over stdio and waits for an MCP client. For an editor or desktop 
 
 ### VS Code and Claude Desktop
 
-[Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.2.0%252Fpatchloom-mcp-0.2.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D) · [Download the Claude Desktop bundle](https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.2.0/patchloom-mcp.mcpb) · [MIT license](LICENSE)
+[Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522patchloom%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522https%253A%252F%252Fgithub.com%252Fyashodipmore%252Fpatchloom-mcp%252Freleases%252Fdownload%252Fv0.3.0%252Fpatchloom-mcp-0.3.0.tgz%2522%255D%252C%2522env%2522%253A%257B%2522PATCHLOOM_WORKSPACE%2522%253A%2522%2524%257BworkspaceFolder%257D%2522%252C%2522PATCHLOOM_WRITES%2522%253A%2522false%2522%257D%257D) · [Download the Claude Desktop bundle](https://github.com/yashodipmore/patchloom-mcp/releases/download/v0.3.0/patchloom-mcp.mcpb) · [MIT license](LICENSE)
 
-The VS Code installer starts the pinned v0.2.0 release via `npx` with publishing disabled. Open the folder containing your checkouts in VS Code. Run **MCP: List Servers** and start **patchloom**. To use a different parent folder, edit `PATCHLOOM_WORKSPACE` in the server configuration.
+The VS Code installer starts the pinned v0.3.0 release via `npx` with publishing disabled. Open the folder containing your checkouts in VS Code. Run **MCP: List Servers** and start **patchloom**. To use a different parent folder, edit `PATCHLOOM_WORKSPACE` in the server configuration.
 
 ### Build from source
 
@@ -138,7 +138,7 @@ Pass the project-local change number. The reviewer hands the head SHA to the CI 
 
 > “What will my PR change against upstream/main? Which package instructions and tests should I check before I push?”
 
-In a [source build](#build-from-source), call `orchestrate` with the intended target. The scope agent compares committed changes from the merge base to HEAD. Readiness checks the working tree separately. The coordinator flags empty comparisons, target divergence and incomplete evidence. It uses the first 25 changed files to find nearby test examples and applicable `AGENTS.md` files.
+Call `orchestrate` with the intended target. The scope agent compares committed changes from the merge base to HEAD. Readiness checks the working tree separately. The coordinator flags empty comparisons, target divergence and incomplete evidence. It uses the first 25 changed files to find nearby test examples and applicable `AGENTS.md` files.
 
 ```json
 {
@@ -160,7 +160,7 @@ For the comparison alone, call `branch_impact` in the `local` toolset.
 
 ### Coordinate work across a team
 
-These read-only tools are available in the [source build](#build-from-source). Run `contribution_dashboard` to shortlist unassigned issues and non-draft changes across matching checkouts. Set `scope` to `organization` to include accessible repositories without a checkout.
+Run `contribution_dashboard` to shortlist unassigned issues and non-draft changes across matching checkouts. Set `scope` to `organization` to include accessible repositories without a checkout.
 
 ```json
 {
