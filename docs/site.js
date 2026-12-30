@@ -62,7 +62,13 @@ const commands = {
   codex: connection.textContent,
   other: JSON.stringify(
     {
-      mcpServers: { patchloom: { command: "node", args: ["/absolute/path/to/patchloom-mcp/dist/index.js"] } },
+      mcpServers: {
+        patchloom: {
+          command: "npx",
+          args: ["-y", "patchloom-mcp"],
+          env: { PATCHLOOM_WORKSPACE: "/path/to/OSS" },
+        },
+      },
     },
     null,
     2,

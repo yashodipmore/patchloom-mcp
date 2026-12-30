@@ -230,6 +230,36 @@ h1 span {
 .buttons {
   gap: 14px;
 }
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+.badges a {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font: 500 12px/1.5 var(--mono);
+  color: #553893;
+  background: #ece6fa;
+}
+.badges a:first-child {
+  background: #b72d32;
+  color: white;
+}
+.badges a:nth-child(3) {
+  color: #075e65;
+  background: #dbefef;
+}
+.badges a:last-child {
+  color: #82430c;
+  background: #ffebd1;
+}
+.badges a:hover,
+.snippet .console-head a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .buttons a {
   border-radius: 8px;
   font-size: 16px;
@@ -745,6 +775,7 @@ footer .brand {
   .intro {
     padding: 0;
   }
+  .badges,
   .buttons {
     justify-content: center;
   }
